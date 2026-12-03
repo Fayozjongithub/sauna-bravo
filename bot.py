@@ -1094,6 +1094,9 @@ async def main():
     global WEBAPP_URL, BOT_USERNAME
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     db.init()
+    logging.info("Baza: %s", "Postgres (doimiy)" if db.PG else f"SQLite fayl {db.DB_PATH}")
+    if os.getenv("RENDER") and not db.PG:
+        logging.warning("DIQQAT: DATABASE_URL yo'q — Render'da bronlar qayta ishga tushganda o'chib ketadi!")
     bot = Bot(cfg.BOT_TOKEN, default=DefaultBotProperties(parse_mode="HTML"))
     BOT_USERNAME = (await bot.me()).username
     dp = Dispatcher()

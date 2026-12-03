@@ -1,0 +1,7 @@
+tools/
+__pycache__/
+*.pyc
+bookings.db
+venv/
+make_banner.py
+make_logo.py

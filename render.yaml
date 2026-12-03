@@ -1,0 +1,23 @@
+# Render "Blueprint": Render shu faylni o'qib, xizmatni o'zi yaratadi.
+# Bepul tarif. Bronlar Neon (bepul Postgres) bazasida saqlanadi — server qayta ishga tushsa ham o'chmaydi.
+services:
+  - type: web
+    name: bravo-sauna-bot
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: pip install -r requirements.txt
+    startCommand: python bot.py
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: BOT_TOKEN
+        sync: false        # Render so'raydi — @BotFather tokeni
+      - key: ADMIN_KEY
+        sync: false        # Render so'raydi — maxfiy admin kaliti
+      - key: DATABASE_URL
+        sync: false        # Render so'raydi — Neon'dagi postgresql://... manzil
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: PYTHONIOENCODING
+        value: utf-8

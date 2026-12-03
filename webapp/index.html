@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Bravo — sauna va basseyn</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0d0c0b; --surface:#161412; --surface2:#1d1a17; --line:rgba(236,230,222,.08); --line2:rgba(236,230,222,.2);
+    --text:#efe9e1; --muted:#938a80; --faint:#4b4641; --accent:#cfa57b; --ok:#9cc59a; --bad:#d27d6c;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--text);font:400 15px/1.45 Manrope,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  body{padding-bottom:110px;overflow-x:hidden}
+  body.lock{overflow:hidden}
+  button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+  a{color:inherit}
+
+  /* bug' qatlami */
+  canvas.steam{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  #pageSteam{position:fixed;z-index:1;opacity:.55}
+
+  /* ---------- kirish ekrani ---------- */
+  .intro{position:fixed;inset:0;z-index:40;background:#0b0a09;display:flex;flex-direction:column;justify-content:flex-end;
+    padding:0 24px calc(28px + env(safe-area-inset-bottom));transition:opacity .5s ease, visibility .5s}
+  .intro.hide{opacity:0;visibility:hidden}
+  .intro .bgimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(1.06);
+    transition:opacity 1.4s ease, transform 9s ease-out}
+  .intro .bgimg.on{opacity:.8;transform:scale(1)}
+  .intro:before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(11,10,9,.25),rgba(11,10,9,.15) 30%,rgba(11,10,9,.88) 66%,#0b0a09)}
+  .intro canvas{z-index:2}
+  .intro .in{position:relative;z-index:3}
+  .intro h1{margin:0;font-weight:500;font-size:40px;letter-spacing:-.015em}
+  .intro .lead{margin:6px 0 30px;color:#cfc6bb}
+  .intro .q{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+  .gbtn{display:flex;align-items:center;justify-content:space-between;width:100%;padding:18px 20px;margin-bottom:10px;
+    border-radius:16px;background:rgba(239,233,225,.07);border:1px solid var(--line2);backdrop-filter:blur(12px);
+    -webkit-backdrop-filter:blur(12px);text-align:left;transition:background .2s, transform .15s}
+  .gbtn:active{transform:scale(.985);background:rgba(239,233,225,.14)}
+  .gbtn b{display:block;font-size:18px;font-weight:500}
+  .gbtn span{font-size:13px;color:#bdb3a8}
+  .gbtn i{font-style:normal;font-size:20px;color:var(--muted)}
+  .intro .note{font-size:12px;color:var(--muted);margin-top:8px;text-align:center}
+  .intro .staff{display:block;margin:18px auto 0;font-size:12px;color:var(--faint);text-decoration:underline}
+
+  /* ---------- asosiy sahifa ---------- */
+  .hero{position:relative;height:300px;overflow:hidden;background:#1b1611}
+  .hero img{width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .8s ease}
+  .hero img.on{opacity:1}
+  .hero:after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(13,12,11,.35),rgba(13,12,11,0) 30%,rgba(13,12,11,.75) 78%,var(--bg))}
+  .hero canvas{z-index:2}
+  .hero-text{position:absolute;left:24px;right:24px;bottom:22px;z-index:3;display:flex;justify-content:space-between;align-items:flex-end}
+  .hero h1{margin:0;font-weight:500;font-size:30px;letter-spacing:-.01em}
+  .chip{display:inline-flex;align-items:center;gap:8px;margin-top:6px;font-size:13px;color:#d6cdc2}
+  .chip u{color:var(--accent);text-decoration:none}
+  .adminbtn{display:none;font-size:13px;padding:8px 14px;border-radius:20px;border:1px solid var(--line2);background:rgba(13,12,11,.5);backdrop-filter:blur(8px)}
+  .adminbtn.on{display:block}
+
+  main{position:relative;z-index:2;padding:4px 24px 0}
+  section{padding:26px 0;border-bottom:1px solid var(--line)}
+  section:last-of-type{border-bottom:0}
+  .label{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px;gap:12px}
+  .label h2{margin:0;font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  .label span{font-size:13px;color:var(--muted);text-align:right}
+
+  .room{display:block;width:100%;text-align:left;margin-bottom:22px}
+  .room:last-child{margin-bottom:0}
+  .room .ph{position:relative;height:184px;border-radius:14px;overflow:hidden;background:var(--surface);outline:1px solid transparent;outline-offset:3px;transition:outline-color .25s}
+  .room .ph img{width:100%;height:100%;object-fit:cover}
+  .room.sel .ph{outline-color:var(--text)}
+  .room .tag{position:absolute;left:12px;top:12px;font-size:12px;padding:5px 10px;border-radius:20px;background:rgba(13,12,11,.6);backdrop-filter:blur(8px)}
+  .room .row{display:flex;align-items:flex-start;gap:12px;margin-top:12px}
+  .room .info{flex:1;min-width:0}
+  .room .name{display:block;font-size:17px;font-weight:500}
+  .room .desc{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+  .room .price{text-align:right;white-space:nowrap}
+  .room .price b{display:block;font-weight:500}
+  .room .price small{color:var(--muted);font-size:12px}
+  .rad{width:18px;height:18px;border-radius:50%;border:1px solid var(--line2);flex:0 0 18px;margin-top:3px;position:relative}
+  .sel .rad{border-color:var(--text)}
+  .sel .rad:after{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--text)}
+
+  .days{display:flex;gap:8px;overflow-x:auto;margin:0 -24px;padding:0 24px;scrollbar-width:none}
+  .days::-webkit-scrollbar{display:none}
+  .day{flex:0 0 58px;padding:10px 0;border-radius:12px;border:1px solid var(--line);text-align:center;transition:.2s}
+  .day small{display:block;font-size:11px;color:var(--muted)}
+  .day b{display:block;font-size:19px;font-weight:500;margin-top:2px}
+  .sel.day,.sel.time,.sel.pill{background:var(--text);color:var(--bg);border-color:var(--text)}
+  .sel.day small,.sel.pill span{color:#5f5850}
+
+  .times{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;transition:opacity .2s}
+  .time{height:44px;border-radius:12px;border:1px solid var(--line);font-size:14px;transition:.2s}
+  .time:disabled{color:var(--faint);border-color:transparent;text-decoration:line-through;cursor:default}
+  .empty{color:var(--muted);font-size:14px;padding:14px 0}
+
+  .pills{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .pill{border-radius:12px;border:1px solid var(--line);padding:12px 14px;text-align:left;transition:.2s}
+  .pill b{display:block;font-weight:500}
+  .pill span{font-size:12px;color:var(--muted)}
+  .pill:disabled{opacity:.28}
+
+  .counter{display:flex;align-items:center;justify-content:space-between}
+  .counter .v b{font-size:28px;font-weight:500}
+  .counter .v span{display:block;font-size:12px;color:var(--muted)}
+  .counter .btns{display:flex;gap:8px}
+  .counter button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line2);font-size:20px;line-height:1}
+  .counter button:disabled{opacity:.25}
+
+  .toggle{display:flex;align-items:center;gap:14px;width:100%;text-align:left}
+  .toggle .t{flex:1}
+  .toggle .t b{display:block;font-weight:500}
+  .toggle .t span{font-size:13px;color:var(--muted)}
+  .sw{width:44px;height:26px;border-radius:26px;background:var(--faint);position:relative;flex:0 0 44px;transition:.25s}
+  .sw:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--text);transition:.25s}
+  .sw.on{background:var(--accent)} .sw.on:after{left:21px}
+  .igmore{display:none;margin-top:14px}
+  .igmore.on{display:block}
+  .igmore a{display:inline-block;margin-top:2px;font-size:13px;color:var(--accent);text-decoration:none}
+
+  .field{display:block;margin-bottom:18px}
+  .field span{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+  .field input{width:100%;height:44px;border:0;border-bottom:1px solid var(--line2);background:transparent;color:var(--text);
+    font:inherit;font-size:17px;outline:none;padding:0;border-radius:0;transition:border-color .2s}
+  .field input:focus{border-color:var(--text)}
+  .field input.bad{border-color:var(--bad)}
+  .field input::placeholder{color:var(--faint)}
+
+  .bar{position:fixed;left:0;right:0;bottom:0;z-index:10;padding:14px 24px calc(14px + env(safe-area-inset-bottom));
+    background:rgba(13,12,11,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);display:flex;align-items:center;gap:16px}
+  .sum{min-width:0;flex:1}
+  .sum small{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sum b{font-size:19px;font-weight:600;white-space:nowrap}
+  .sum s{margin-left:8px;font-size:13px;color:var(--faint)}
+  .go{height:50px;padding:0 24px;border-radius:14px;background:var(--text);color:var(--bg);font-weight:600;white-space:nowrap;transition:opacity .2s}
+  .go:disabled{opacity:.25}
+
+  /* ---------- tasdiqlash oynasi ---------- */
+  .veil{position:fixed;inset:0;z-index:25;background:rgba(0,0,0,.55);opacity:0;visibility:hidden;transition:.3s}
+  .veil.on{opacity:1;visibility:visible}
+  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:26;background:var(--surface);border-radius:22px 22px 0 0;
+    padding:10px 24px calc(22px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+  .sheet.on{transform:none}
+  .grab{width:40px;height:4px;border-radius:4px;background:var(--faint);margin:0 auto 18px}
+  .sheet h3{margin:0 0 14px;font-size:20px;font-weight:500}
+  .kv{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .kv span{color:var(--muted)}
+  .kv b{font-weight:500;text-align:right}
+  .kv.total{border-bottom:0;padding-top:16px}
+  .kv.total b{font-size:20px;font-weight:600}
+  .sheet .go{width:100%;margin-top:16px}
+  .sheet .back{display:block;width:100%;margin-top:10px;padding:12px;color:var(--muted);font-size:14px}
+
+  /* ---------- yakun ---------- */
+  .done{position:fixed;inset:0;z-index:30;background:var(--bg);display:none;flex-direction:column;justify-content:center;padding:32px}
+  .done.show{display:flex;animation:fade .5s ease}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  .done svg{width:44px;height:44px;margin-bottom:24px}
+  .done svg path{stroke-dasharray:40;stroke-dashoffset:40;animation:draw .7s .2s ease forwards}
+  @keyframes draw{to{stroke-dashoffset:0}}
+  .done h1{margin:0 0 10px;font-size:28px;font-weight:500}
+  .done p{margin:0;color:var(--muted);line-height:1.6}
+  .done .det{margin-top:22px;padding-top:18px;border-top:1px solid var(--line);font-size:14px;line-height:1.9}
+
+  /* ---------- admin ---------- */
+  .admin{position:fixed;inset:0;z-index:45;background:var(--bg);overflow-y:auto;display:none;padding:20px 20px calc(30px + env(safe-area-inset-bottom))}
+  .admin.show{display:block;animation:fade .3s}
+  .ahead{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+  .ahead h2{margin:0;font-size:22px;font-weight:500}
+  .ahead button{font-size:14px;color:var(--muted);padding:8px}
+  .tabs{display:flex;gap:6px;margin-bottom:18px}
+  .tabs button{padding:8px 14px;border-radius:20px;border:1px solid var(--line);font-size:13px}
+  .tabs button.sel{background:var(--text);color:var(--bg);border-color:var(--text)}
+  .dgroup{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:22px 0 10px}
+  .bk{border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:10px;background:var(--surface)}
+  .bk .top{display:flex;justify-content:space-between;gap:10px}
+  .bk .tm{font-size:18px;font-weight:500}
+  .bk .st{font-size:12px;padding:3px 10px;border-radius:20px;border:1px solid var(--line2);white-space:nowrap;height:fit-content}
+  .bk .st.pending{color:var(--accent);border-color:rgba(207,165,123,.4)}
+  .bk .st.confirmed{color:var(--ok);border-color:rgba(156,197,154,.35)}
+  .bk .meta{color:var(--muted);font-size:13px;margin-top:4px}
+  .bk .who{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;display:flex;justify-content:space-between;gap:10px}
+  .bk .who a{color:var(--accent);text-decoration:none;white-space:nowrap}
+  .bk .acts{display:flex;gap:8px;margin-top:12px}
+  .bk .acts button{flex:1;height:42px;border-radius:12px;border:1px solid var(--line2);font-size:14px}
+  .bk .acts .yes{background:var(--text);color:var(--bg);border-color:var(--text)}
+  .login .field input{letter-spacing:.06em}
+
+  .toast{position:fixed;left:16px;right:16px;top:14px;z-index:50;background:#2a2420;border:1px solid var(--line2);border-radius:12px;padding:13px 16px;font-size:14px;display:none}
+  .toast.show{display:block;animation:fade .25s}
+  .loading{opacity:.35;pointer-events:none}
+  @media (prefers-reduced-motion: reduce){ canvas.steam{display:none} }
+</style>
+</head>
+<body>
+
+<!-- kirish: kim uchun? -->
+<div class="intro" id="intro">
+  <img class="bgimg" id="introImg" alt="" onload="this.classList.add('on')"
+       src="https://images.unsplash.com/photo-1757940556610-a114be4733bf?auto=format&fit=crop&w=900&h=1500&q=70">
+  <canvas class="steam" id="introSteam"></canvas>
+  <div class="in">
+    <h1>Bravo</h1>
+    <p class="lead">Sauna va basseyn</p>
+    <div class="q">Kim uchun band qilasiz?</div>
+    <div id="gbtns"></div>
+    <div class="note" id="mixNote"></div>
+    <button class="staff" id="staffLink">Xodimlar uchun</button>
+  </div>
+</div>
+
+<canvas class="steam" id="pageSteam"></canvas>
+
+<div class="hero">
+  <img id="heroImg" alt="" onload="this.classList.add('on')"
+       src="https://images.unsplash.com/photo-1770573319864-b3513c899089?auto=format&fit=crop&w=900&h=700&q=70">
+  <canvas class="steam" id="heroSteam"></canvas>
+  <div class="hero-text">
+    <div><h1>Bravo</h1><button class="chip" id="genderChip"><span id="genderText"></span><u>o'zgartirish</u></button></div>
+    <button class="adminbtn" id="adminBtn">Bronlar</button>
+  </div>
+</div>
+
+<main>
+  <section>
+    <div class="label"><h2>Joy</h2></div>
+    <div id="rooms"></div>
+  </section>
+  <section>
+    <div class="label"><h2>Kun</h2><span id="dayName"></span></div>
+    <div class="days" id="days"></div>
+  </section>
+  <section>
+    <div class="label"><h2>Vaqt</h2><span id="winText"></span></div>
+    <div class="times" id="times"></div>
+  </section>
+  <section>
+    <div class="label"><h2>Davomiylik</h2></div>
+    <div class="pills" id="durs"></div>
+  </section>
+  <section>
+    <div class="label"><h2>Mehmonlar</h2></div>
+    <div class="counter">
+      <div class="v"><b id="pplv">2</b><span id="pplnote">kishi</span></div>
+      <div class="btns"><button id="minus" aria-label="kamaytirish">−</button><button id="plus" aria-label="ko'paytirish">+</button></div>
+    </div>
+  </section>
+  <section>
+    <button class="toggle" id="instaToggle">
+      <div class="t"><b id="instaTitle">Instagram chegirmasi</b><span>Sahifamizga obuna bo'lsangiz</span></div>
+      <div class="sw" id="sw"></div>
+    </button>
+    <div class="igmore" id="igmore">
+      <label class="field"><span>Instagram username</span><input id="ig" placeholder="@username" autocomplete="off"></label>
+      <a id="follow" target="_blank">Sahifamizni ochish →</a>
+    </div>
+  </section>
+  <section>
+    <div class="label"><h2>Aloqa</h2></div>
+    <label class="field"><span>Ism</span><input id="name" placeholder="Ismingiz" autocomplete="name"></label>
+    <label class="field"><span>Telefon</span><input id="phone" type="tel" inputmode="tel" placeholder="+998 90 123 45 67" autocomplete="tel"></label>
+  </section>
+</main>
+
+<div class="bar">
+  <div class="sum"><small id="sumNote">&nbsp;</small><b id="total">—</b><s id="old"></s></div>
+  <button class="go" id="go" disabled>Davom etish</button>
+</div>
+
+<div class="veil" id="veil"></div>
+<div class="sheet" id="sheet">
+  <div class="grab"></div>
+  <h3>Broningizni tekshiring</h3>
+  <div id="review"></div>
+  <button class="go" id="confirmBtn">Tasdiqlash</button>
+  <button class="back" id="backBtn">O'zgartirish</button>
+</div>
+
+<div class="done" id="done">
+  <svg viewBox="0 0 44 44" fill="none"><circle cx="22" cy="22" r="21" stroke="#4b4641"/><path d="M13 22.5l6 6 12-13" stroke="#efe9e1" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <h1 id="doneTitle">Rahmat</h1>
+  <p>Bron qabul qilindi. Administrator tasdiqlagach, Telegram'da xabar olasiz.</p>
+  <div class="det" id="doneDet"></div>
+</div>
+
+<div class="admin" id="admin">
+  <div class="ahead"><h2>Bronlar</h2><div><button id="aRefresh">Yangilash</button><button id="aClose">Yopish</button></div></div>
+  <div id="aBody"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ BUG' (steam) — yumshoq, real ko'rinishdagi zarrachalar ============ */
+function makeSteam(canvas, opt){
+  const ctx = canvas.getContext("2d");
+  const o = Object.assign({count:26, alpha:.16, size:[90,220], speed:[.18,.45], from:"bottom"}, opt);
+  // yumshoq bug' "puffi" teksturasi: bir nechta xira doiradan tasodifiy shakl
+  const sprite = document.createElement("canvas"); sprite.width = sprite.height = 256;
+  const sx = sprite.getContext("2d");
+  for (let i=0;i<14;i++){
+    const x=128+(Math.random()-.5)*90, y=128+(Math.random()-.5)*90, r=40+Math.random()*60;
+    const g=sx.createRadialGradient(x,y,0,x,y,r); g.addColorStop(0,"rgba(255,246,236,.18)"); g.addColorStop(1,"rgba(255,246,236,0)");
+    sx.fillStyle=g; sx.beginPath(); sx.arc(x,y,r,0,Math.PI*2); sx.fill();
+  }
+  let W=0,H=0,dpr=Math.min(2,window.devicePixelRatio||1), parts=[], t0=performance.now(), visible=true;
+  function size(){ const r=canvas.getBoundingClientRect(); W=r.width; H=r.height; canvas.width=W*dpr; canvas.height=H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); }
+  function spawn(init){
+    const s=o.size[0]+Math.random()*(o.size[1]-o.size[0]);
+    return { x:Math.random()*W, y:init? Math.random()*H : H+s*.4, s, vy:o.speed[0]+Math.random()*(o.speed[1]-o.speed[0]),
+      rot:Math.random()*6.28, vr:(Math.random()-.5)*.004, ph:Math.random()*6.28, life:0, max:520+Math.random()*520, grow:1.0008+Math.random()*.0012 };
+  }
+  size(); for(let i=0;i<o.count;i++) parts.push(spawn(true));
+  window.addEventListener("resize", size);
+  new IntersectionObserver(e=>visible=e[0].isIntersecting).observe(canvas);
+  (function frame(now){
+    requestAnimationFrame(frame);
+    if(!visible || document.hidden) return;
+    const t=(now-t0)/1000; ctx.clearRect(0,0,W,H);
+    for(let i=0;i<parts.length;i++){
+      const p=parts[i]; p.life++; p.y-=p.vy; p.x+=Math.sin(t*.35+p.ph)*.28; p.rot+=p.vr; p.s*=p.grow;
+      const k=p.life/p.max, a=o.alpha*Math.sin(Math.min(1,k)*Math.PI);           // sekin paydo bo'lib, sekin yo'qoladi
+      if(k>=1 || p.y<-p.s){ parts[i]=spawn(false); continue; }
+      ctx.save(); ctx.globalAlpha=a; ctx.translate(p.x,p.y); ctx.rotate(p.rot); ctx.drawImage(sprite,-p.s/2,-p.s/2,p.s,p.s); ctx.restore();
+    }
+  })(t0);
+}
+
+/* ============ ilova ============ */
+const tg = window.Telegram?.WebApp;
+if (tg){ tg.ready(); tg.expand(); try{ tg.setHeaderColor("#0d0c0b"); tg.setBackgroundColor("#0d0c0b"); tg.disableVerticalSwipes?.(); }catch(e){} }
+const $ = id => document.getElementById(id);
+const haptic = () => { try{ tg?.HapticFeedback?.selectionChanged(); }catch(e){} };
+const money = x => Math.round(x).toString().replace(/\B(?=(\d{3})+(?!\d))/g," ") + " so'm";
+const hhmm = m => `${String(Math.floor(m/60)%24).padStart(2,"0")}:${String(m%60).padStart(2,"0")}`;
+const WD = ["Yakshanba","Dushanba","Seshanba","Chorshanba","Payshanba","Juma","Shanba"];
+const WDS = ["Ya","Du","Se","Ch","Pa","Ju","Sh"];
+const MON = ["yanvar","fevral","mart","aprel","may","iyun","iyul","avgust","sentabr","oktabr","noyabr","dekabr"];
+const U = id => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=1000&q=72`;
+const STOCK = { klassik: U("photo-1776763255290-147d82e85c08"), premium: U("photo-1776763255373-80346a458ed6") };
+const initData = tg?.initData || "";
+
+let C = null;
+const S = { gender:null, room:null, date:null, start:null, dur:2, ppl:2, insta:false, slots:{} };
+
+function toast(t){ $("toast").textContent=t; $("toast").classList.add("show"); clearTimeout(toast.t); toast.t=setTimeout(()=>$("toast").classList.remove("show"),3200); }
+async function api(path, body){
+  const r = await fetch("api/"+path, body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});
+  const j = await r.json(); if(!r.ok) throw new Error(j.error||"Xatolik"); return j;
+}
+const win = (k,g) => { const s=C.rooms[k].schedule; return s.all || s[g]; };
+const unitNote = r => r.pricing==="per_person" ? "1 kishi" : "butun zal";
+const priceOf = (k,h,p) => { const r=C.rooms[k]; let b=r.price_2h*h/2; if(r.pricing==="per_person") b*=p; return b; };
+const dateText = iso => { const d=new Date(iso+"T00:00"); return `${d.getDate()}-${MON[d.getMonth()]}, ${WD[d.getDay()].toLowerCase()}`; };
+
+/* --- kirish --- */
+function renderIntro(){
+  const k = Object.keys(C.rooms).find(k=>!C.rooms[k].mixed);
+  $("gbtns").innerHTML = Object.entries(C.genders).map(([g,label])=>{
+    const w = k ? win(k,g) : null;
+    return `<button class="gbtn" data-g="${g}"><div><b>${label}</b><span>${w?`Seans ${hhmm(w[0])} – ${hhmm(w[1])}`:""}</span></div><i>→</i></button>`;
+  }).join("");
+  const mixed = Object.values(C.rooms).find(r=>r.mixed);
+  if (mixed){ const w=mixed.schedule.all; $("mixNote").textContent=`${mixed.name}da farqi yo'q — ${hhmm(w[0])} dan ${hhmm(w[1])} gacha istalgan vaqt`; }
+  document.querySelectorAll(".gbtn").forEach(b=>b.onclick=()=>{ haptic(); chooseGender(b.dataset.g); });
+}
+function chooseGender(g){
+  S.gender=g; S.start=null; localStorage.setItem("bravo_gender",g);
+  $("genderText").textContent = `${C.genders[g]} seansi ·`;
+  $("intro").classList.add("hide"); document.body.classList.remove("lock");
+  renderRooms(); loadSlots();
+}
+$("genderChip").onclick=()=>{ $("intro").classList.remove("hide"); document.body.classList.add("lock"); window.scrollTo(0,0); };
+
+/* --- joy --- */
+function renderRooms(){
+  $("rooms").innerHTML = Object.entries(C.rooms).map(([k,r])=>{
+    const w = win(k,S.gender);
+    return `<button class="room ${S.room===k?"sel":""}" data-k="${k}">
+      <div class="ph"><img loading="lazy" src="${r.photo||STOCK[k]}" alt=""><span class="tag">${r.mixed?"Istalgan vaqt":C.genders[S.gender]+" vaqti"} · ${hhmm(w[0])}–${hhmm(w[1])}</span></div>
+      <div class="row"><span class="rad"></span>
+        <span class="info"><span class="name">${r.name}</span><span class="desc">${r.pricing==="per_person"?"Har bir kishi uchun":"Butun zal, kishi sonidan qat'i nazar"}</span></span>
+        <span class="price"><b>${money(r.price_2h)}</b><small>2 soat</small></span></div>
+    </button>`;}).join("");
+  document.querySelectorAll(".room").forEach(b=>b.onclick=()=>{ S.room=b.dataset.k; S.start=null; haptic();
+    S.ppl=Math.min(S.ppl,C.rooms[S.room].capacity); renderRooms(); loadSlots(); });
+}
+
+/* --- kun --- */
+function renderDays(){
+  const t=new Date(C.today+"T00:00"), out=[];
+  for(let i=0;i<C.days_ahead;i++){ const d=new Date(t); d.setDate(t.getDate()+i);
+    const iso=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+    out.push(`<button class="day ${S.date===iso?"sel":""}" data-d="${iso}"><small>${i===0?"Bugun":i===1?"Ertaga":WDS[d.getDay()]}</small><b>${d.getDate()}</b></button>`); }
+  $("days").innerHTML=out.join(""); $("dayName").textContent=dateText(S.date);
+  document.querySelectorAll(".day").forEach(b=>b.onclick=()=>{ S.date=b.dataset.d; S.start=null; haptic(); renderDays(); loadSlots(); });
+}
+
+/* --- vaqt (server bo'sh vaqtlarni hisoblaydi) --- */
+async function loadSlots(){
+  if(!S.gender) return;
+  $("times").classList.add("loading");
+  try{ const j=await api(`slots?room=${S.room}&gender=${S.gender}&date=${S.date}`); S.slots=Object.fromEntries(j.slots.map(s=>[s.start,s.durations])); }
+  catch(e){ S.slots={}; toast("Vaqtlarni yuklab bo'lmadi"); }
+  $("times").classList.remove("loading");
+  if(S.start!==null && !S.slots[S.start]) S.start=null;
+  renderTimes();
+}
+function renderTimes(){
+  const [ws,we]=win(S.room,S.gender), minD=Math.min(...C.durations), out=[];
+  $("winText").textContent=`${C.rooms[S.room].mixed?"Istalgan vaqt":C.genders[S.gender]+" seansi"} · ${hhmm(ws)}–${hhmm(we)}`;
+  for(let m=ws;m+minD*60<=we;m+=C.step)
+    out.push(`<button class="time ${S.start===m?"sel":""}" data-m="${m}" ${S.slots[m]?"":"disabled"}>${hhmm(m)}</button>`);
+  $("times").innerHTML = Object.keys(S.slots).length ? out.join("") : `<div class="empty" style="grid-column:1/-1">Bu kunda bo'sh vaqt qolmagan — boshqa kunni tanlang.</div>`;
+  document.querySelectorAll(".time").forEach(b=>b.onclick=()=>{ S.start=+b.dataset.m; haptic();
+    if(!S.slots[S.start].includes(S.dur)) S.dur=S.slots[S.start][0]; renderTimes(); });
+  update();
+}
+
+/* --- hisob --- */
+function update(){
+  const r=C.rooms[S.room], ok=S.start!==null?S.slots[S.start]:C.durations;
+  $("durs").innerHTML=C.durations.map(d=>`<button class="pill ${S.dur===d?"sel":""}" data-d="${d}" ${ok.includes(d)?"":"disabled"}>
+      <b>${d} soat</b><span>${money(r.price_2h*d/2)} · ${unitNote(r)}</span></button>`).join("");
+  document.querySelectorAll(".pill").forEach(b=>b.onclick=()=>{ S.dur=+b.dataset.d; haptic(); update(); });
+  $("pplv").textContent=S.ppl; $("minus").disabled=S.ppl<=1; $("plus").disabled=S.ppl>=r.capacity;
+  $("pplnote").textContent = r.pricing==="per_person" ? `kishi × ${money(r.price_2h*S.dur/2)}` : "kishi · narx o'zgarmaydi";
+  $("sw").classList.toggle("on",S.insta); $("igmore").classList.toggle("on",S.insta);
+  const base=priceOf(S.room,S.dur,S.ppl), disc=S.insta?C.discount:0;
+  $("total").textContent=money(base*(100-disc)/100); $("old").textContent=disc?money(base):"";
+  $("sumNote").textContent = S.start===null ? "Vaqtni tanlang" : `${hhmm(S.start)}–${hhmm(S.start+S.dur*60)} · ${S.ppl} kishi${disc?` · −${disc}%`:""}`;
+  $("go").disabled = !(S.start!==null && ok.includes(S.dur));
+}
+$("minus").onclick=()=>{ if(S.ppl>1){S.ppl--;haptic();update();} };
+$("plus").onclick=()=>{ if(S.ppl<C.rooms[S.room].capacity){S.ppl++;haptic();update();} };
+$("instaToggle").onclick=()=>{ S.insta=!S.insta; haptic(); update(); if(S.insta) setTimeout(()=>$("ig").focus(),150); };
+$("phone").addEventListener("focus",e=>{ if(!e.target.value) e.target.value="+998 "; });
+$("phone").addEventListener("input",e=>{
+  let d=e.target.value.replace(/\D/g,""); if(!d.startsWith("998")) d="998"+d; d=d.slice(0,12);
+  e.target.value="+"+[d.slice(0,3),d.slice(3,5),d.slice(5,8),d.slice(8,10),d.slice(10,12)].filter(Boolean).join(" ");
+  e.target.classList.remove("bad");
+});
+$("name").addEventListener("input",e=>e.target.classList.remove("bad"));
+
+/* --- tekshirish oynasi --- */
+function sheet(on){ $("sheet").classList.toggle("on",on); $("veil").classList.toggle("on",on); }
+$("veil").onclick=$("backBtn").onclick=()=>sheet(false);
+$("go").onclick=()=>{
+  const name=$("name").value.trim(), phone=$("phone").value.replace(/\D/g,""), ig=$("ig").value.trim();
+  if(!name){ $("name").classList.add("bad"); $("name").scrollIntoView({block:"center"}); toast("Ismingizni yozing"); return; }
+  if(phone.length<12){ $("phone").classList.add("bad"); $("phone").scrollIntoView({block:"center"}); toast("Telefon raqamini to'liq yozing"); return; }
+  if(S.insta&&!ig){ $("ig").scrollIntoView({block:"center"}); toast("Instagram username'ingizni yozing yoki chegirmani o'chiring"); return; }
+  const r=C.rooms[S.room], base=priceOf(S.room,S.dur,S.ppl), disc=S.insta?C.discount:0;
+  const rows=[["Joy",r.name],["Seans",r.mixed?"Erkak-ayol farqi yo'q":C.genders[S.gender]],["Sana",dateText(S.date)],
+    ["Vaqt",`${hhmm(S.start)} – ${hhmm(S.start+S.dur*60)}`],["Mehmonlar",`${S.ppl} kishi`],
+    ["Hisob", r.pricing==="per_person"?`${money(r.price_2h*S.dur/2)} × ${S.ppl}`:`${S.dur} soat, butun zal`]];
+  if(disc) rows.push(["Instagram",`−${disc}% (−${money(base*disc/100)})`]);
+  rows.push(["Aloqa",`${name}, +${phone}`]);
+  $("review").innerHTML = rows.map(([k,v])=>`<div class="kv"><span>${k}</span><b>${v}</b></div>`).join("")
+    + `<div class="kv total"><span>Jami</span><b>${money(base*(100-disc)/100)}</b></div>`;
+  haptic(); sheet(true);
+};
+$("confirmBtn").onclick=async()=>{
+  const btn=$("confirmBtn"); btn.disabled=true; btn.textContent="Yuborilmoqda…";
+  try{
+    const j=await api("book",{initData,room:S.room,gender:S.gender,date:S.date,start:S.start,hours:S.dur,people:S.ppl,
+      name:$("name").value.trim(),phone:$("phone").value,instagram:S.insta?$("ig").value.trim():null});
+    try{ tg?.HapticFeedback?.notificationOccurred("success"); }catch(e){}
+    const b=j.booking; sheet(false);
+    $("doneTitle").textContent=`Rahmat, ${b.name}`;
+    $("doneDet").innerHTML=`Bron №${b.id}<br>${b.room}<br>${b.date_text}, ${b.time}<br>${b.people} kishi · ${money(b.price)}`;
+    $("done").classList.add("show"); setTimeout(()=>tg?.close(),8000);
+  }catch(e){ toast(e.message); sheet(false); loadSlots(); }
+  btn.disabled=false; btn.textContent="Tasdiqlash";
+};
+
+/* ============ ADMIN ============ */
+let A = { tab:"pending", list:[], owner:false, admins:[] };
+async function openAdmin(){
+  $("admin").classList.add("show"); document.body.classList.add("lock");
+  let me={admin:false}; try{ me=await api("me",{initData}); }catch(e){}
+  A.owner = !!me.owner;
+  me.admin ? loadAdmin() : renderLogin();
+}
+function closeAdmin(){ $("admin").classList.remove("show"); if($("intro").classList.contains("hide")) document.body.classList.remove("lock"); history.replaceState(null,"",location.pathname); }
+$("aClose").onclick=closeAdmin; $("aRefresh").onclick=()=>loadAdmin();
+$("adminBtn").onclick=openAdmin; $("staffLink").onclick=openAdmin;
+
+function renderLogin(){
+  $("aRefresh").style.display="none";
+  $("aBody").innerHTML=`<div class="login"><p style="color:var(--muted);margin:0 0 22px">Asosiy admin maxfiy kalitni kiritadi.<br>
+    Boshqa xodimlar asosiy admin yuborgan taklif havolasi orqali qo'shiladi.</p>
+    <label class="field"><span>Maxfiy kalit</span><input id="akey" autocomplete="off" autocapitalize="characters" placeholder="BRV-…"></label>
+    <button class="go" id="alogin" style="width:100%">Kirish</button></div>`;
+  $("alogin").onclick=async()=>{
+    const b=$("alogin"); b.disabled=true; b.textContent="Tekshirilmoqda…";
+    try{ const j=await api("admin/login",{initData,key:$("akey").value}); A.owner=!!j.owner; toast(j.message||"Xush kelibsiz!"); $("adminBtn").classList.add("on"); loadAdmin(); }
+    catch(e){ toast(e.message); b.disabled=false; b.textContent="Kirish"; }
+  };
+}
+async function loadAdmin(){
+  $("aRefresh").style.display="";
+  $("aBody").classList.add("loading");
+  try{ A.list=(await api("admin/list",{initData})).bookings;
+       if(A.owner) A.admins=(await api("admin/admins",{initData})).admins; }catch(e){ toast(e.message); }
+  $("aBody").classList.remove("loading"); renderAdmin();
+}
+function tabsHtml(){
+  const pend=A.list.filter(b=>b.status==="pending").length;
+  return `<div class="tabs"><button data-t="pending" class="${A.tab==="pending"?"sel":""}">Kutilmoqda · ${pend}</button>
+    <button data-t="all" class="${A.tab==="all"?"sel":""}">Hammasi · ${A.list.length}</button>
+    ${A.owner?`<button data-t="admins" class="${A.tab==="admins"?"sel":""}">Adminlar · ${A.admins.length}</button>`:""}</div>`;
+}
+function bindTabs(){ document.querySelectorAll(".tabs button").forEach(x=>x.onclick=()=>{ A.tab=x.dataset.t; renderAdmin(); }); }
+function renderAdmins(){
+  let html=tabsHtml()+`<p style="color:var(--muted);font-size:13px;margin:0 0 14px">Yangi admin taklif havolasini ochib "Start" bosishi bilan admin bo'ladi va barcha bronlarni ko'radi.</p>`;
+  for(const a of A.admins) html+=`<div class="bk"><div class="top"><div><div class="tm" style="font-size:16px">${esc(a.name||"—")}</div>
+      <div class="meta">${a.owner?"Asosiy admin":"Admin"}</div></div>
+      ${a.owner?`<span class="st confirmed">Asosiy</span>`:`<button class="st" data-rm="${a.id}" style="color:var(--bad)">O'chirish</button>`}</div></div>`;
+  html+=`<button class="go" id="inviteBtn" style="width:100%;margin-top:8px">Admin qo'shish</button><div id="inviteBox"></div>`;
+  $("aBody").innerHTML=html; bindTabs();
+  document.querySelectorAll("[data-rm]").forEach(x=>x.onclick=async()=>{
+    if(!confirm("Bu adminni o'chirasizmi?")) return;
+    try{ await api("admin/remove",{initData,id:+x.dataset.rm}); toast("Admin o'chirildi"); loadAdmin(); }catch(e){ toast(e.message); }
+  });
+  $("inviteBtn").onclick=async()=>{
+    try{ const j=await api("admin/invite",{initData});
+      $("inviteBox").innerHTML=`<div class="bk" style="margin-top:14px"><div class="meta" style="margin:0 0 8px">Bir martalik havola · ${j.hours} soat amal qiladi</div>
+        <div style="word-break:break-all;font-size:14px">${esc(j.link)}</div>
+        <div class="acts"><button id="copyInv">Nusxalash</button><button class="yes" id="shareInv">Yuborish</button></div></div>`;
+      $("copyInv").onclick=()=>{ navigator.clipboard?.writeText(j.link).then(()=>toast("Nusxalandi"),()=>toast("Nusxalab bo'lmadi")); };
+      $("shareInv").onclick=()=>{ const u="https://t.me/share/url?url="+encodeURIComponent(j.link)+"&text="+encodeURIComponent("Bravo bron botiga admin bo'lish uchun havola");
+        tg?.openTelegramLink ? tg.openTelegramLink(u) : window.open(u,"_blank"); };
+    }catch(e){ toast(e.message); }
+  };
+}
+function renderAdmin(){
+  if(A.tab==="admins") return renderAdmins();
+  const pend=A.list.filter(b=>b.status==="pending");
+  const list = A.tab==="pending" ? pend : A.list;
+  let html=tabsHtml();
+  if(!list.length) html+=`<div class="empty">${A.tab==="pending"?"Yangi bron yo'q.":"Kelgusi bronlar yo'q."}</div>`;
+  let last="";
+  for(const b of list){
+    if(b.date!==last){ html+=`<div class="dgroup">${b.date_text}</div>`; last=b.date; }
+    html+=`<div class="bk"><div class="top"><div><div class="tm">${b.time}</div>
+        <div class="meta">${b.room}${b.gender?` · ${b.gender}`:""} · ${b.people} kishi · ${money(b.price)}${b.discount?` (−${b.discount}%)`:""}</div></div>
+        <span class="st ${b.status}">${b.status==="pending"?"Kutilmoqda":"Tasdiqlangan"}</span></div>
+      <div class="who"><span>${esc(b.name)}${b.username?` · @${esc(b.username)}`:""}${b.instagram?`<br><small style="color:var(--muted)">Instagram: ${esc(b.instagram)}</small>`:""}</span>
+        <a href="tel:${esc(b.phone)}">${esc(b.phone)}</a></div>
+      ${b.status==="pending"?`<div class="acts"><button data-id="${b.id}" data-a="no">Rad etish</button><button class="yes" data-id="${b.id}" data-a="ok">Tasdiqlash</button></div>`:""}
+    </div>`;
+  }
+  $("aBody").innerHTML=html; bindTabs();
+  document.querySelectorAll(".acts button").forEach(x=>x.onclick=async()=>{
+    x.disabled=true;
+    try{ const j=await api("admin/decide",{initData,id:+x.dataset.id,action:x.dataset.a});
+      A.list = j.booking.status==="rejected" ? A.list.filter(b=>b.id!==j.booking.id) : A.list.map(b=>b.id===j.booking.id?j.booking:b);
+      try{ tg?.HapticFeedback?.notificationOccurred("success"); }catch(e){}
+      toast(x.dataset.a==="ok"?"Tasdiqlandi — mijozga xabar yuborildi":"Rad etildi — mijozga xabar yuborildi"); renderAdmin();
+    }catch(e){ toast(e.message); loadAdmin(); }
+  });
+}
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* ============ start ============ */
+(async()=>{
+  document.body.classList.add("lock");
+  makeSteam($("introSteam"), {count:30, alpha:.22, size:[140,320], speed:[.25,.6]});
+  makeSteam($("heroSteam"),  {count:18, alpha:.16, size:[110,260], speed:[.2,.45]});
+  makeSteam($("pageSteam"),  {count:10, alpha:.05, size:[220,420], speed:[.12,.25]});
+  try{ C=await api("config"); }catch(e){ toast("Server bilan aloqa yo'q"); return; }
+  $("instaTitle").textContent=`Instagram chegirmasi −${C.discount}%`; $("follow").href=C.instagram;
+  const u=tg?.initDataUnsafe?.user; if(u) $("name").value=[u.first_name,u.last_name].filter(Boolean).join(" ");
+  S.date=C.today; S.room=Object.keys(C.rooms)[0];
+  renderIntro(); renderDays();
+  const saved=localStorage.getItem("bravo_gender");
+  if(saved && C.genders[saved]) $("intro").querySelector(`[data-g="${saved}"]`)?.classList.add("last");
+  if(location.hash==="#admin") openAdmin();
+  if(initData) api("me",{initData}).then(m=>m.admin&&$("adminBtn").classList.add("on")).catch(()=>{});
+})();
+</script>
+</body>
+</html>

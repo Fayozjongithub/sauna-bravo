@@ -13,14 +13,33 @@ if _env.exists():
             _k, _v = _line.split("=", 1)
             os.environ.setdefault(_k.strip(), _v.strip())
 
+import re as _re
+
+
+def _clean(name: str, pattern: str | None = None) -> str:
+    """Nusxalashda tushib qolgan bo'sh joy, qo'shtirnoq, 'KEY=' kabi qo'shimchalarni olib tashlaydi."""
+    v = os.getenv(name, "").strip().strip("'\"").strip()
+    if v.upper().startswith(name + "="):
+        v = v.split("=", 1)[1].strip().strip("'\"")
+    if pattern:
+        m = _re.search(pattern, v)
+        v = m.group(0) if m else v
+    os.environ[name] = v
+    return v
+
+
 # @BotFather dan olingan token
-BOT_TOKEN = os.environ["BOT_TOKEN"]
+BOT_TOKEN = _clean("BOT_TOKEN", r"\d{6,}:[A-Za-z0-9_-]{30,}")
 
 # MAXFIY ADMIN KALITI — asosiy admin bir marta kirishi uchun (/admin KALIT).
-ADMIN_KEY = os.environ["ADMIN_KEY"]
+ADMIN_KEY = _clean("ADMIN_KEY")
 
 # Ma'lumotlar bazasi: bo'sh bo'lsa — SQLite fayl; serverda Neon/Postgres manzili (postgresql://...)
-DATABASE_URL = os.getenv("DATABASE_URL", "")
+# Neon "psql 'postgresql://...'" ko'rinishida bersa ham, ichidagi manzil olinadi.
+DATABASE_URL = _clean("DATABASE_URL", r"postgres(?:ql)?://[^\s'\"]+")
+
+if not BOT_TOKEN or not ADMIN_KEY:
+    raise SystemExit("BOT_TOKEN va ADMIN_KEY o'rnatilmagan (.env yoki server sozlamalari)")
 
 # Ixtiyoriy: bronlar xodimlar guruhiga ham kelsin desangiz, guruh ID sini yozing
 # (botni guruhga qo'shib, guruhda /id yozing). 0 = guruh ishlatilmaydi.

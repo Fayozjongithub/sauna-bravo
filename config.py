@@ -90,7 +90,7 @@ ROOMS = {
         "price_2h": 1_500_000,
         "included_people": 6,      # 1–6 kishi: 1 500 000 so'm (2 soat)
         "extra_person": 100_000,   # 7-kishidan boshlab har biri uchun +100 000 so'm
-        "capacity": 15,
+        "capacity": 10,            # ko'pi bilan 10 kishi
         "schedule": {"all": ("08:00", "02:00")},
     },
 }

@@ -21,7 +21,8 @@ STATUS_UZ = {
     "rejected": "❌ Rad etilgan",
     "cancelled": "🚫 Bekor qilingan",
 }
-BOOKING_COLS = "user_id, username, name, phone, room, start, \"end\", people, price, status, created, instagram, discount, gender"
+BOOKING_COLS = ("user_id, username, name, phone, room, start, \"end\", people, price, status, created, "
+                "instagram, discount, gender, insta_status, lang")
 
 
 class Row(dict):
@@ -126,7 +127,8 @@ def init():
                 people INTEGER NOT NULL, price INTEGER NOT NULL,
                 status TEXT NOT NULL DEFAULT 'pending', created TEXT NOT NULL)""")
         extra = [("instagram", "TEXT"), ("discount", "INTEGER DEFAULT 0"), ("reminded", "INTEGER DEFAULT 0"),
-                 ("asked_review", "INTEGER DEFAULT 0"), ("rating", "INTEGER"), ("feedback", "TEXT"), ("gender", "TEXT")]
+                 ("asked_review", "INTEGER DEFAULT 0"), ("rating", "INTEGER"), ("feedback", "TEXT"), ("gender", "TEXT"),
+                 ("insta_status", "TEXT"), ("lang", "TEXT")]
         if PG:
             for col, ddl in extra:
                 c.run(f"ALTER TABLE bookings ADD COLUMN IF NOT EXISTS {col} {ddl}")
@@ -140,6 +142,65 @@ def init():
         if not PG and "role" not in {r[1] for r in c.rows("PRAGMA table_info(admins)")}:
             c.run("ALTER TABLE admins ADD COLUMN role TEXT NOT NULL DEFAULT 'admin'")
         c.run("CREATE TABLE IF NOT EXISTS invites (token TEXT PRIMARY KEY, created_by BIGINT, created TEXT, used_by BIGINT)")
+        c.run("CREATE TABLE IF NOT EXISTS users (user_id BIGINT PRIMARY KEY, lang TEXT)")
+        # Instagram: bitta username — bitta mijoz; status: claimed (da'vo) / verified / rejected
+        c.run("CREATE TABLE IF NOT EXISTS insta (handle TEXT PRIMARY KEY, user_id BIGINT, status TEXT)")
+        if PG:
+            c.run("ALTER TABLE insta ADD COLUMN IF NOT EXISTS checked TEXT")
+        elif "checked" not in {r[1] for r in c.rows("PRAGMA table_info(insta)")}:
+            c.run("ALTER TABLE insta ADD COLUMN checked TEXT")
+
+
+# ───────────── til ─────────────
+def get_lang(user_id: int) -> str | None:
+    with conn() as c:
+        r = c.one("SELECT lang FROM users WHERE user_id=?", (user_id,))
+    return r[0] if r else None
+
+
+def set_lang(user_id: int, lang: str):
+    with conn() as c:
+        c.run("INSERT INTO users (user_id, lang) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET lang=excluded.lang",
+              (user_id, lang))
+
+
+# ───────────── Instagram chegirmasi ─────────────
+def claim_handle(handle: str, user_id: int, recheck_before: datetime | None = None) -> str:
+    """Username'ni mijozga bog'laydi. Qaytaradi: 'verified' | 'claimed' | 'rejected' | 'taken' (boshqa mijozniki).
+
+    Obunadan chiqib ketishga qarshi: 'verified' faqat recheck_before'dan keyin tekshirilgan bo'lsa amal qiladi,
+    eskirgan bo'lsa yana 'claimed' (qayta tekshirish kerak) bo'ladi.
+    """
+    with conn(tx=True) as c:
+        _lock_room(c, "__insta__")
+        r = c.one("SELECT user_id, status, checked FROM insta WHERE handle=?", (handle,))
+        if r is None:
+            c.run("INSERT INTO insta (handle, user_id, status) VALUES (?, ?, 'claimed')", (handle, user_id))
+            return "claimed"
+        if r[0] != user_id:
+            return "taken"
+        if r[1] == "verified" and recheck_before and (not r[2] or r[2] < recheck_before.isoformat(timespec="seconds")):
+            c.run("UPDATE insta SET status='claimed' WHERE handle=?", (handle,))
+            return "claimed"
+        return r[1]
+
+
+def set_handle_status(handle: str, status: str, checked: datetime | None = None):
+    with conn() as c:
+        if checked:
+            c.run("UPDATE insta SET status=?, checked=? WHERE handle=?",
+                  (status, checked.isoformat(timespec="seconds"), handle))
+        else:
+            c.run("UPDATE insta SET status=? WHERE handle=?", (status, handle))
+
+
+def set_insta_result(booking_id: int, status: str, price: int | None = None, discount: int | None = None):
+    with conn() as c:
+        if price is None:
+            c.run("UPDATE bookings SET insta_status=? WHERE id=?", (status, booking_id))
+        else:
+            c.run("UPDATE bookings SET insta_status=?, price=?, discount=? WHERE id=?",
+                  (status, price, discount, booking_id))
 
 
 # ───────────── adminlar ─────────────
@@ -206,7 +267,8 @@ def add_if_free(**b) -> int | None:
     Ikki kishi bir vaqtda bossa ham faqat birinchisi o'tadi, ikkinchisi None oladi (vaqt band).
     Ikki oraliq [a1,a2) va [b1,b2) kesishadi, agar a1 < b2 va b1 < a2 bo'lsa.
     """
-    b.setdefault("gender", None)
+    for k in ("gender", "insta_status", "lang"):
+        b.setdefault(k, None)
     with conn(tx=True) as c:
         _lock_room(c, b["room"])
         clash = c.one("SELECT COUNT(*) FROM bookings WHERE room=? AND status IN (?,?) AND start < ? AND \"end\" > ?",
@@ -214,7 +276,8 @@ def add_if_free(**b) -> int | None:
         if clash:
             return None
         vals = (b["user_id"], b["username"], b["name"], b["phone"], b["room"], b["start"], b["end"], b["people"],
-                b["price"], "pending", b["created"], b["instagram"], b["discount"], b["gender"])
+                b["price"], "pending", b["created"], b["instagram"], b["discount"], b["gender"],
+                b["insta_status"], b["lang"])
         q = f"INSERT INTO bookings ({BOOKING_COLS}) VALUES ({','.join('?' * len(vals))})"
         if PG:
             return c.one(q + " RETURNING id", vals)[0]

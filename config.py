@@ -58,33 +58,57 @@ ADDRESS = "Manzilni shu yerga yozing"
 LOCATION = None
 INSTAGRAM_URL = "https://www.instagram.com/bravo_hotel.uz/"
 INSTAGRAM_DISCOUNT = 10  # foiz
+# Obunadan chiqib ketishga qarshi: tasdiqlangan obuna shuncha kundan keyin qayta tekshiriladi.
+# Shuningdek admin istalgan payt "Obunadan chiqqan" deb belgilashi mumkin — keyingi bronlarda chegirma berilmaydi.
+INSTAGRAM_RECHECK_DAYS = 30
 
-GENDERS = {"erkak": "Erkaklar", "ayol": "Ayollar"}
+GENDERS = {"erkak": "Erkaklar", "ayol": "Ayollar"}  # admin xabarlari uchun (o'zbekcha)
 
 # Xonalar.
 #   pricing: per_person — narx har bir kishi uchun; flat — butun zal uchun. (price_2h = 2 soat narxi, 1 soat = yarmi)
+#   flat xonada: included_people kishigacha narx o'zgarmaydi, har bir ortiqcha kishi uchun +extra_person so'm
 #   schedule: kim uchun qaysi vaqt.  "all" = erkak/ayol farqi yo'q.
 #             "02:00" kabi tugash vaqti boshlanishdan kichik bo'lsa — ertasi kuni degani.
+#   name/desc: uch tilda.
 ROOMS = {
     "klassik": {
-        "name": "Sauna + basseyn",
-        "emoji": "♨️",
+        "name": {"uz": "Sauna + basseyn", "ru": "Сауна + бассейн", "en": "Sauna + pool"},
+        "desc": {"uz": "Issiq sauna va salqin basseyn — ikkalasi ham narxga kiradi",
+                 "ru": "Жаркая сауна и прохладный бассейн — всё входит в цену",
+                 "en": "Hot sauna and cool pool — both included"},
         "pricing": "per_person",
         "price_2h": 250_000,
         "capacity": 10,
-        "desc": "Issiq sauna va salqin basseyn — ikkalasi ham narxga kiradi",
         "schedule": {"erkak": ("17:30", "23:00"), "ayol": ("08:00", "16:00")},
     },
     "premium": {
-        "name": "Premium sauna + basseyn",
-        "emoji": "👑",
+        "name": {"uz": "Premium sauna + basseyn", "ru": "Премиум сауна + бассейн", "en": "Premium sauna + pool"},
+        "desc": {"uz": "Sauna va basseyn butunlay faqat siz va yaqinlaringiz uchun",
+                 "ru": "Сауна и бассейн только для вас и ваших близких",
+                 "en": "Sauna and pool just for you and your people"},
         "pricing": "flat",
         "price_2h": 1_500_000,
+        "included_people": 6,      # 1–6 kishi: 1 500 000 so'm (2 soat)
+        "extra_person": 100_000,   # 7-kishidan boshlab har biri uchun +100 000 so'm
         "capacity": 15,
-        "desc": "Sauna va basseyn butunlay faqat siz va yaqinlaringiz uchun",
         "schedule": {"all": ("08:00", "02:00")},
     },
 }
+
+# Narxga kiradi (bron sahifasidagi "To'liq ma'lumot" va botdagi "Narxlar" bo'limida ko'rinadi)
+INCLUDED = [
+    {"icon": "♨️", "uz": "Fin saunasi", "ru": "Финская сауна", "en": "Finnish sauna"},
+    {"icon": "🌫️", "uz": "Turk hammomi", "ru": "Турецкий хамам", "en": "Turkish hammam"},
+    {"icon": "🏊", "uz": "Jakuzili basseyn", "ru": "Бассейн с джакузи", "en": "Pool with jacuzzi"},
+    {"icon": "🏋️", "uz": "Fitnes markaz", "ru": "Фитнес-центр", "en": "Fitness centre"},
+    {"icon": "💧", "uz": "Ichimlik suvi", "ru": "Питьевая вода", "en": "Drinking water"},
+    {"icon": "🥋", "uz": "Xalat (vafli)", "ru": "Халат (банный вафельный)", "en": "Bathrobe (waffle)"},
+    {"icon": "👡", "uz": "Shippak", "ru": "Тапочки", "en": "Slippers"},
+    {"icon": "🧺", "uz": "Sochiq", "ru": "Полотенце", "en": "Towel"},
+    {"icon": "🧴", "uz": "Shampun, gel, soch uchun konditsioner, suyuq sovun",
+     "ru": "Шампунь, гель, кондиционер для волос, жидкое мыло",
+     "en": "Shampoo, shower gel, hair conditioner, liquid soap"},
+]
 
 DURATIONS = [1, 2]   # tanlanadigan soatlar
 SLOT_STEP_MIN = 30   # boshlanish vaqtlari qadami (daqiqa): 17:30, 18:00, 18:30 ...

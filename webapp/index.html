@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>Bravo — sauna va basseyn</title>
+<title>Bravo — sauna</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&display=swap" rel="stylesheet">
@@ -19,22 +19,55 @@
   button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
   a{color:inherit}
 
-  /* bug' qatlami */
   canvas.steam{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
   #pageSteam{position:fixed;z-index:1;opacity:.55}
 
-  /* ---------- kirish ekrani ---------- */
+  /* til tanlash */
+  .langs{display:flex;gap:4px;padding:3px;border-radius:20px;background:rgba(13,12,11,.55);backdrop-filter:blur(10px);border:1px solid var(--line2)}
+  .langs button{font-size:12px;font-weight:600;padding:5px 10px;border-radius:16px;color:var(--muted);letter-spacing:.04em}
+  .langs button.sel{background:var(--text);color:var(--bg)}
+
+  /* ---------- kirish ---------- */
   .intro{position:fixed;inset:0;z-index:40;background:#0b0a09;display:flex;flex-direction:column;justify-content:flex-end;
-    padding:0 24px calc(28px + env(safe-area-inset-bottom));transition:opacity .5s ease, visibility .5s}
+    padding:0 24px calc(28px + env(safe-area-inset-bottom));transition:opacity .45s ease, visibility .45s}
   .intro.hide{opacity:0;visibility:hidden}
   .intro .bgimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(1.06);
     transition:opacity 1.4s ease, transform 9s ease-out}
   .intro .bgimg.on{opacity:.8;transform:scale(1)}
   .intro:before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(11,10,9,.25),rgba(11,10,9,.15) 30%,rgba(11,10,9,.88) 66%,#0b0a09)}
   .intro canvas{z-index:2}
+  .intro .top{position:absolute;top:calc(14px + env(safe-area-inset-top));right:16px;z-index:4}
   .intro .in{position:relative;z-index:3}
-  .intro h1{margin:0;font-weight:500;font-size:40px;letter-spacing:-.015em}
-  .intro .lead{margin:6px 0 30px;color:#cfc6bb}
+  /* logo va "Xush kelibsiz" animatsiyasi */
+  .logo{margin-bottom:28px}
+  .mark{width:58px;height:58px;display:block;margin-bottom:18px}
+  .mark .ring{stroke-dasharray:189;stroke-dashoffset:189;animation:draw 1.6s .2s cubic-bezier(.6,0,.2,1) forwards}
+  .mark .wisp{stroke-dasharray:40;stroke-dashoffset:40;opacity:0;animation:wisp 1.2s ease forwards, float 4s 2.2s ease-in-out infinite}
+  .mark .w1{animation-delay:.9s,2.2s} .mark .w2{animation-delay:1.05s,2.5s} .mark .w3{animation-delay:1.2s,2.8s}
+  .mark .wave{stroke-dasharray:34;stroke-dashoffset:34;animation:draw 1s 1.5s ease forwards}
+  @keyframes wisp{to{stroke-dashoffset:0;opacity:.9}}
+  @keyframes float{0%,100%{transform:translateY(0);opacity:.9}50%{transform:translateY(-2px);opacity:.55}}
+  .welcome{font-size:13px;letter-spacing:.32em;text-transform:uppercase;color:var(--accent);opacity:0;transform:translateY(8px);
+    animation:rise .9s 1.1s ease forwards}
+  .brand{margin:6px 0 0;font-weight:500;font-size:46px;letter-spacing:.02em;display:flex}
+  .brand span{display:inline-block;opacity:0;transform:translateY(16px);filter:blur(6px);animation:letter .9s cubic-bezier(.2,.7,.2,1) forwards}
+  @keyframes letter{to{opacity:1;transform:none;filter:none}}
+  @keyframes rise{to{opacity:1;transform:none}}
+  .intro .lead{margin:6px 0 0;color:#cfc6bb;opacity:0;animation:rise .9s 2s ease forwards}
+  .intro .q,.intro #gbtns,.intro .note,.intro .infolink,.intro .staff{opacity:0;animation:rise .8s 2.3s ease forwards}
+  .infolink{display:block;margin:14px auto 0;font-size:14px;color:var(--accent);padding:6px}
+  .infocard{display:flex;align-items:center;justify-content:space-between;width:100%;padding:16px 18px;border-radius:14px;border:1px solid var(--line2);text-align:left}
+  .infocard b{display:block;font-weight:500}
+  .infocard span{font-size:13px;color:var(--muted)}
+  .inc{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
+  .inc div{display:flex;gap:10px;align-items:flex-start;padding:12px;border-radius:12px;background:var(--surface2);font-size:14px;line-height:1.35}
+  .inc div.wide{grid-column:1/-1}
+  .inc i{font-style:normal}
+  #infoSheet{z-index:42;box-shadow:0 -20px 60px rgba(0,0,0,.6)}
+  .info h4{margin:22px 0 10px;font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  .info .rm{padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .info .rm b{display:block;font-size:16px;font-weight:500;margin-bottom:4px}
+  .info .rm span{color:var(--muted);display:block}
   .intro .q{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
   .gbtn{display:flex;align-items:center;justify-content:space-between;width:100%;padding:18px 20px;margin-bottom:10px;
     border-radius:16px;background:rgba(239,233,225,.07);border:1px solid var(--line2);backdrop-filter:blur(12px);
@@ -46,12 +79,14 @@
   .intro .note{font-size:12px;color:var(--muted);margin-top:8px;text-align:center}
   .intro .staff{display:block;margin:18px auto 0;font-size:12px;color:var(--faint);text-decoration:underline}
 
-  /* ---------- asosiy sahifa ---------- */
-  .hero{position:relative;height:300px;overflow:hidden;background:#1b1611}
+  /* ---------- asosiy ---------- */
+  .hero{position:relative;height:290px;overflow:hidden;background:#1b1611}
   .hero img{width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .8s ease}
   .hero img.on{opacity:1}
-  .hero:after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(13,12,11,.35),rgba(13,12,11,0) 30%,rgba(13,12,11,.75) 78%,var(--bg))}
+  .hero:after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(13,12,11,.45),rgba(13,12,11,0) 34%,rgba(13,12,11,.75) 78%,var(--bg))}
   .hero canvas{z-index:2}
+  .hero .bar-top{position:absolute;top:calc(12px + env(safe-area-inset-top));left:16px;right:16px;z-index:3;display:flex;justify-content:space-between;align-items:center}
+  .back{display:inline-flex;align-items:center;gap:6px;font-size:14px;padding:7px 14px 7px 10px;border-radius:20px;background:rgba(13,12,11,.55);backdrop-filter:blur(10px);border:1px solid var(--line2)}
   .hero-text{position:absolute;left:24px;right:24px;bottom:22px;z-index:3;display:flex;justify-content:space-between;align-items:flex-end}
   .hero h1{margin:0;font-weight:500;font-size:30px;letter-spacing:-.01em}
   .chip{display:inline-flex;align-items:center;gap:8px;margin-top:6px;font-size:13px;color:#d6cdc2}
@@ -65,6 +100,7 @@
   .label{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px;gap:12px}
   .label h2{margin:0;font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
   .label span{font-size:13px;color:var(--muted);text-align:right}
+  .hint{font-size:13px;color:var(--muted);margin:10px 0 0}
 
   .room{display:block;width:100%;text-align:left;margin-bottom:22px}
   .room:last-child{margin-bottom:0}
@@ -89,18 +125,19 @@
   .day small{display:block;font-size:11px;color:var(--muted)}
   .day b{display:block;font-size:19px;font-weight:500;margin-top:2px}
   .sel.day,.sel.time,.sel.pill{background:var(--text);color:var(--bg);border-color:var(--text)}
-  .sel.day small,.sel.pill span{color:#5f5850}
+  .sel.day small,.sel.pill span,.sel.time small{color:#5f5850}
 
-  .times{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;transition:opacity .2s}
-  .time{height:44px;border-radius:12px;border:1px solid var(--line);font-size:14px;transition:.2s}
-  .time:disabled{color:var(--faint);border-color:transparent;text-decoration:line-through;cursor:default}
-  .empty{color:var(--muted);font-size:14px;padding:14px 0}
+  .times{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;transition:opacity .2s}
+  .time{padding:9px 4px;border-radius:12px;border:1px solid var(--line);font-size:15px;font-weight:500;transition:.2s;line-height:1.25}
+  .time small{display:block;font-size:11px;font-weight:400;color:var(--muted)}
+  .time:disabled{color:var(--faint);border-color:transparent;cursor:default}
+  .time:disabled small{color:var(--faint);text-decoration:line-through}
+  .empty{color:var(--muted);font-size:14px;padding:14px 0;grid-column:1/-1}
 
   .pills{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .pill{border-radius:12px;border:1px solid var(--line);padding:12px 14px;text-align:left;transition:.2s}
   .pill b{display:block;font-weight:500}
   .pill span{font-size:12px;color:var(--muted)}
-  .pill:disabled{opacity:.28}
 
   .counter{display:flex;align-items:center;justify-content:space-between}
   .counter .v b{font-size:28px;font-weight:500}
@@ -116,9 +153,15 @@
   .sw{width:44px;height:26px;border-radius:26px;background:var(--faint);position:relative;flex:0 0 44px;transition:.25s}
   .sw:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--text);transition:.25s}
   .sw.on{background:var(--accent)} .sw.on:after{left:21px}
-  .igmore{display:none;margin-top:14px}
+  .igmore{display:none;margin-top:16px}
   .igmore.on{display:block}
-  .igmore a{display:inline-block;margin-top:2px;font-size:13px;color:var(--accent);text-decoration:none}
+  .igstep{display:flex;gap:12px;align-items:flex-start;margin-bottom:14px}
+  .igstep .n{flex:0 0 24px;height:24px;border-radius:50%;border:1px solid var(--line2);display:grid;place-items:center;font-size:12px;color:var(--muted)}
+  .igstep.done .n{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+  .igstep .c{flex:1}
+  .igopen{display:inline-block;margin-top:6px;padding:9px 14px;border-radius:12px;border:1px solid var(--line2);font-size:14px}
+  .igmsg{font-size:13px;margin-top:6px;color:var(--muted)}
+  .igmsg.ok{color:var(--ok)} .igmsg.bad{color:var(--bad)}
 
   .field{display:block;margin-bottom:18px}
   .field span{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
@@ -126,6 +169,7 @@
     font:inherit;font-size:17px;outline:none;padding:0;border-radius:0;transition:border-color .2s}
   .field input:focus{border-color:var(--text)}
   .field input.bad{border-color:var(--bad)}
+  .field input:disabled{opacity:.35}
   .field input::placeholder{color:var(--faint)}
 
   .bar{position:fixed;left:0;right:0;bottom:0;z-index:10;padding:14px 24px calc(14px + env(safe-area-inset-bottom));
@@ -137,10 +181,9 @@
   .go{height:50px;padding:0 24px;border-radius:14px;background:var(--text);color:var(--bg);font-weight:600;white-space:nowrap;transition:opacity .2s}
   .go:disabled{opacity:.25}
 
-  /* ---------- tasdiqlash oynasi ---------- */
   .veil{position:fixed;inset:0;z-index:25;background:rgba(0,0,0,.55);opacity:0;visibility:hidden;transition:.3s}
   .veil.on{opacity:1;visibility:visible}
-  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:26;background:var(--surface);border-radius:22px 22px 0 0;
+  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:26;background:var(--surface);border-radius:22px 22px 0 0;max-height:92vh;overflow-y:auto;
     padding:10px 24px calc(22px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .35s cubic-bezier(.2,.8,.2,1)}
   .sheet.on{transform:none}
   .grab{width:40px;height:4px;border-radius:4px;background:var(--faint);margin:0 auto 18px}
@@ -151,9 +194,8 @@
   .kv.total{border-bottom:0;padding-top:16px}
   .kv.total b{font-size:20px;font-weight:600}
   .sheet .go{width:100%;margin-top:16px}
-  .sheet .back{display:block;width:100%;margin-top:10px;padding:12px;color:var(--muted);font-size:14px}
+  .sheet .back2{display:block;width:100%;margin-top:10px;padding:12px;color:var(--muted);font-size:14px}
 
-  /* ---------- yakun ---------- */
   .done{position:fixed;inset:0;z-index:30;background:var(--bg);display:none;flex-direction:column;justify-content:center;padding:32px}
   .done.show{display:flex;animation:fade .5s ease}
   @keyframes fade{from{opacity:0}to{opacity:1}}
@@ -164,13 +206,12 @@
   .done p{margin:0;color:var(--muted);line-height:1.6}
   .done .det{margin-top:22px;padding-top:18px;border-top:1px solid var(--line);font-size:14px;line-height:1.9}
 
-  /* ---------- admin ---------- */
   .admin{position:fixed;inset:0;z-index:45;background:var(--bg);overflow-y:auto;display:none;padding:20px 20px calc(30px + env(safe-area-inset-bottom))}
   .admin.show{display:block;animation:fade .3s}
   .ahead{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
   .ahead h2{margin:0;font-size:22px;font-weight:500}
   .ahead button{font-size:14px;color:var(--muted);padding:8px}
-  .tabs{display:flex;gap:6px;margin-bottom:18px}
+  .tabs{display:flex;gap:6px;margin-bottom:18px;flex-wrap:wrap}
   .tabs button{padding:8px 14px;border-radius:20px;border:1px solid var(--line);font-size:13px}
   .tabs button.sel{background:var(--text);color:var(--bg);border-color:var(--text)}
   .dgroup{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:22px 0 10px}
@@ -183,10 +224,11 @@
   .bk .meta{color:var(--muted);font-size:13px;margin-top:4px}
   .bk .who{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;display:flex;justify-content:space-between;gap:10px}
   .bk .who a{color:var(--accent);text-decoration:none;white-space:nowrap}
+  .bk .ig{margin-top:10px;font-size:13px;color:var(--muted)}
+  .bk .ig a{color:var(--accent)}
   .bk .acts{display:flex;gap:8px;margin-top:12px}
   .bk .acts button{flex:1;height:42px;border-radius:12px;border:1px solid var(--line2);font-size:14px}
   .bk .acts .yes{background:var(--text);color:var(--bg);border-color:var(--text)}
-  .login .field input{letter-spacing:.06em}
 
   .toast{position:fixed;left:16px;right:16px;top:14px;z-index:50;background:#2a2420;border:1px solid var(--line2);border-radius:12px;padding:13px 16px;font-size:14px;display:none}
   .toast.show{display:block;animation:fade .25s}
@@ -196,18 +238,29 @@
 </head>
 <body>
 
-<!-- kirish: kim uchun? -->
 <div class="intro" id="intro">
   <img class="bgimg" id="introImg" alt="" onload="this.classList.add('on')"
        src="https://images.unsplash.com/photo-1757940556610-a114be4733bf?auto=format&fit=crop&w=900&h=1500&q=70">
   <canvas class="steam" id="introSteam"></canvas>
+  <div class="top"><div class="langs" data-langs></div></div>
   <div class="in">
-    <h1>Bravo</h1>
-    <p class="lead">Sauna va basseyn</p>
-    <div class="q">Kim uchun band qilasiz?</div>
+    <div class="logo">
+      <svg class="mark" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <circle class="ring" cx="32" cy="32" r="30" stroke="#cfa57b" stroke-width="1.2"/>
+        <path class="wisp w1" d="M24 40c-4-5 4-8 0-13s4-8 0-12" stroke="#efe9e1" stroke-width="1.6" stroke-linecap="round"/>
+        <path class="wisp w2" d="M32 42c-4-5 4-8 0-13s4-8 0-13" stroke="#efe9e1" stroke-width="1.6" stroke-linecap="round"/>
+        <path class="wisp w3" d="M40 40c-4-5 4-8 0-13s4-8 0-12" stroke="#efe9e1" stroke-width="1.6" stroke-linecap="round"/>
+        <path class="wave" d="M17 48c4 0 4-2.5 7.5-2.5S28 48 32 48s4-2.5 7.5-2.5S43 48 47 48" stroke="#7fc6d6" stroke-width="1.4" stroke-linecap="round"/>
+      </svg>
+      <div class="welcome" data-t="welcome"></div>
+      <h1 class="brand" id="brand" aria-label="Bravo"></h1>
+      <p class="lead" data-t="lead"></p>
+    </div>
+    <div class="q" data-t="who"></div>
     <div id="gbtns"></div>
     <div class="note" id="mixNote"></div>
-    <button class="staff" id="staffLink">Xodimlar uchun</button>
+    <button class="infolink" data-info><span data-t="info"></span> →</button>
+    <button class="staff" id="staffLink" data-t="staff"></button>
   </div>
 </div>
 
@@ -217,71 +270,91 @@
   <img id="heroImg" alt="" onload="this.classList.add('on')"
        src="https://images.unsplash.com/photo-1770573319864-b3513c899089?auto=format&fit=crop&w=900&h=700&q=70">
   <canvas class="steam" id="heroSteam"></canvas>
+  <div class="bar-top">
+    <button class="back" id="backTop">‹ <span data-t="back"></span></button>
+    <div class="langs" data-langs></div>
+  </div>
   <div class="hero-text">
-    <div><h1>Bravo</h1><button class="chip" id="genderChip"><span id="genderText"></span><u>o'zgartirish</u></button></div>
-    <button class="adminbtn" id="adminBtn">Bronlar</button>
+    <div><h1>Bravo</h1><button class="chip" id="genderChip"><span id="genderText"></span><u data-t="change"></u></button></div>
+    <button class="adminbtn" id="adminBtn" data-t="bookings"></button>
   </div>
 </div>
 
 <main>
   <section>
-    <div class="label"><h2>Joy</h2></div>
+    <div class="label"><h2 data-t="s_room"></h2></div>
     <div id="rooms"></div>
   </section>
   <section>
-    <div class="label"><h2>Kun</h2><span id="dayName"></span></div>
+    <button class="infocard" data-info><div><b data-t="info"></b><span data-t="info_sub"></span></div><span>→</span></button>
+  </section>
+  <section>
+    <div class="label"><h2 data-t="s_day"></h2><span id="dayName"></span></div>
     <div class="days" id="days"></div>
   </section>
   <section>
-    <div class="label"><h2>Vaqt</h2><span id="winText"></span></div>
-    <div class="times" id="times"></div>
-  </section>
-  <section>
-    <div class="label"><h2>Davomiylik</h2></div>
+    <div class="label"><h2 data-t="s_dur"></h2></div>
     <div class="pills" id="durs"></div>
   </section>
   <section>
-    <div class="label"><h2>Mehmonlar</h2></div>
+    <div class="label"><h2 data-t="s_time"></h2><span id="winText"></span></div>
+    <div class="times" id="times"></div>
+    <p class="hint" id="timeHint"></p>
+  </section>
+  <section>
+    <div class="label"><h2 data-t="s_guests"></h2></div>
     <div class="counter">
-      <div class="v"><b id="pplv">2</b><span id="pplnote">kishi</span></div>
-      <div class="btns"><button id="minus" aria-label="kamaytirish">−</button><button id="plus" aria-label="ko'paytirish">+</button></div>
+      <div class="v"><b id="pplv">2</b><span id="pplnote"></span></div>
+      <div class="btns"><button id="minus">−</button><button id="plus">+</button></div>
     </div>
+    <p class="hint" id="extraHint"></p>
   </section>
   <section>
     <button class="toggle" id="instaToggle">
-      <div class="t"><b id="instaTitle">Instagram chegirmasi</b><span>Sahifamizga obuna bo'lsangiz</span></div>
+      <div class="t"><b id="instaTitle"></b><span data-t="ig_sub"></span></div>
       <div class="sw" id="sw"></div>
     </button>
     <div class="igmore" id="igmore">
-      <label class="field"><span>Instagram username</span><input id="ig" placeholder="@username" autocomplete="off"></label>
-      <a id="follow" target="_blank">Sahifamizni ochish →</a>
+      <div class="igstep" id="igStep1"><div class="n">1</div><div class="c">
+        <div data-t="ig_s1"></div>
+        <button class="igopen" id="igOpen" data-t="ig_open"></button></div></div>
+      <div class="igstep" id="igStep2"><div class="n">2</div><div class="c">
+        <label class="field" style="margin:0"><span data-t="ig_user"></span><input id="ig" placeholder="@username" autocomplete="off" autocapitalize="none" disabled></label>
+        <div class="igmsg" id="igMsg"></div></div></div>
     </div>
   </section>
   <section>
-    <div class="label"><h2>Aloqa</h2></div>
-    <label class="field"><span>Ism</span><input id="name" placeholder="Ismingiz" autocomplete="name"></label>
-    <label class="field"><span>Telefon</span><input id="phone" type="tel" inputmode="tel" placeholder="+998 90 123 45 67" autocomplete="tel"></label>
+    <div class="label"><h2 data-t="s_contact"></h2></div>
+    <label class="field"><span data-t="f_name"></span><input id="name" autocomplete="name"></label>
+    <label class="field"><span data-t="f_phone"></span><input id="phone" type="tel" inputmode="tel" placeholder="+998 90 123 45 67" autocomplete="tel"></label>
   </section>
 </main>
 
 <div class="bar">
   <div class="sum"><small id="sumNote">&nbsp;</small><b id="total">—</b><s id="old"></s></div>
-  <button class="go" id="go" disabled>Davom etish</button>
+  <button class="go" id="go" disabled data-t="continue"></button>
 </div>
 
 <div class="veil" id="veil"></div>
 <div class="sheet" id="sheet">
   <div class="grab"></div>
-  <h3>Broningizni tekshiring</h3>
+  <h3 data-t="review"></h3>
   <div id="review"></div>
-  <button class="go" id="confirmBtn">Tasdiqlash</button>
-  <button class="back" id="backBtn">O'zgartirish</button>
+  <button class="go" id="confirmBtn" data-t="confirm"></button>
+  <button class="back2" id="backBtn" data-t="edit"></button>
+</div>
+
+<div class="sheet info" id="infoSheet">
+  <div class="grab"></div>
+  <h3 data-t="info"></h3>
+  <div id="infoBody"></div>
+  <button class="go" id="infoBook" data-t="book"></button>
 </div>
 
 <div class="done" id="done">
   <svg viewBox="0 0 44 44" fill="none"><circle cx="22" cy="22" r="21" stroke="#4b4641"/><path d="M13 22.5l6 6 12-13" stroke="#efe9e1" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-  <h1 id="doneTitle">Rahmat</h1>
-  <p>Bron qabul qilindi. Administrator tasdiqlagach, Telegram'da xabar olasiz.</p>
+  <h1 id="doneTitle"></h1>
+  <p data-t="done_p"></p>
   <div class="det" id="doneDet"></div>
 </div>
 
@@ -293,11 +366,10 @@
 <div class="toast" id="toast"></div>
 
 <script>
-/* ============ BUG' (steam) — yumshoq, real ko'rinishdagi zarrachalar ============ */
+/* ============ BUG' — yumshoq, real ko'rinishdagi zarrachalar ============ */
 function makeSteam(canvas, opt){
   const ctx = canvas.getContext("2d");
-  const o = Object.assign({count:26, alpha:.16, size:[90,220], speed:[.18,.45], from:"bottom"}, opt);
-  // yumshoq bug' "puffi" teksturasi: bir nechta xira doiradan tasodifiy shakl
+  const o = Object.assign({count:26, alpha:.16, size:[90,220], speed:[.18,.45]}, opt);
   const sprite = document.createElement("canvas"); sprite.width = sprite.height = 256;
   const sx = sprite.getContext("2d");
   for (let i=0;i<14;i++){
@@ -321,68 +393,201 @@ function makeSteam(canvas, opt){
     const t=(now-t0)/1000; ctx.clearRect(0,0,W,H);
     for(let i=0;i<parts.length;i++){
       const p=parts[i]; p.life++; p.y-=p.vy; p.x+=Math.sin(t*.35+p.ph)*.28; p.rot+=p.vr; p.s*=p.grow;
-      const k=p.life/p.max, a=o.alpha*Math.sin(Math.min(1,k)*Math.PI);           // sekin paydo bo'lib, sekin yo'qoladi
+      const k=p.life/p.max, a=o.alpha*Math.sin(Math.min(1,k)*Math.PI);
       if(k>=1 || p.y<-p.s){ parts[i]=spawn(false); continue; }
       ctx.save(); ctx.globalAlpha=a; ctx.translate(p.x,p.y); ctx.rotate(p.rot); ctx.drawImage(sprite,-p.s/2,-p.s/2,p.s,p.s); ctx.restore();
     }
   })(t0);
 }
 
+/* ============ TARJIMALAR ============ */
+const I18N = {
+  uz:{ welcome:"Xush kelibsiz", info:"To'liq ma'lumot", info_sub:"Narxga nimalar kiradi, vaqtlar, narxlar", book:"Joy band qilish",
+    included:"Narxga kiradi", i_rooms:"Narxlar va vaqtlar", i_contact:"Manzil va aloqa", i_insta:"Instagram'ga obuna bo'lsangiz — {d}% chegirma",
+    lead:"Sauna va basseyn", who:"Kim uchun band qilasiz?", staff:"Xodimlar uchun", back:"Orqaga", change:"o'zgartirish",
+    bookings:"Bronlar", s_room:"Joy", s_day:"Kun", s_dur:"Davomiylik", s_time:"Boshlanish vaqti", s_guests:"Mehmonlar", s_contact:"Aloqa",
+    genders:{erkak:"Erkaklar", ayol:"Ayollar"}, session:"seansi", seans:"Seans", mixed_note:"{room}da farqi yo'q — {a} dan {b} gacha istalgan vaqt",
+    any_time:"Istalgan vaqt", g_time:"{g} vaqti", per_person:"Har bir kishi uchun", whole:"Butun zal", h:"{n} soat", h2:"2 soat",
+    pp:"1 kishi", hall:"butun zal", today:"Bugun", tomorrow:"Ertaga", wd:["Ya","Du","Se","Ch","Pa","Ju","Sh"],
+    wdl:["yakshanba","dushanba","seshanba","chorshanba","payshanba","juma","shanba"],
+    mon:["yanvar","fevral","mart","aprel","may","iyun","iyul","avgust","sentabr","oktabr","noyabr","dekabr"],
+    tz:"Toshkent vaqti", pick_time:"Vaqtni tanlang", no_slots:"Bu kunda bo'sh vaqt qolmagan — boshqa kunni tanlang.",
+    only1:"{d} soatlik bo'sh vaqt yo'q. {o} soatni tanlab ko'ring.", ends:"tugaydi {t}",
+    people:"kishi", x_price:"kishi × {p}", flat_note:"{n} kishigacha narx o'zgarmaydi", extra:"{n} kishigacha narx bir xil. Har bir qo'shimcha kishi +{p}",
+    extra_now:"+{k} kishi × {p} = {s}", ig_title:"Instagram chegirmasi −{d}%", ig_sub:"Sahifamizga obuna bo'lsangiz",
+    ig_s1:"Instagram sahifamizni oching va obuna bo'ling", ig_open:"Sahifani ochish →", ig_user:"Instagram username'ingiz",
+    ig_need_open:"Avval sahifamizni ochib, obuna bo'ling", ig_ok:"✓ Obunangiz avval tasdiqlangan — chegirma darhol", ig_wait:"✓ Chegirma qo'shildi. Administrator obunani tekshiradi",
+    ig_req:"Instagram username'ingizni yozing yoki chegirmani o'chiring",
+    f_name:"Ism", f_phone:"Telefon", continue:"Davom etish", review:"Broningizni tekshiring", confirm:"Tasdiqlash", edit:"O'zgartirish",
+    k_room:"Joy", k_date:"Sana", k_time:"Vaqt", k_guests:"Mehmonlar", k_calc:"Hisob", k_contact:"Aloqa", total:"Jami", sending:"Yuborilmoqda…",
+    name_req:"Ismingizni yozing", phone_req:"Telefon raqamini to'liq yozing", thanks:"Rahmat, {n}",
+    done_p:"Bron qabul qilindi. Administrator tasdiqlagach, Telegram'da xabar olasiz.", no:"№", net:"Server bilan aloqa yo'q", slots_err:"Vaqtlarni yuklab bo'lmadi", cur:"so'm" },
+  ru:{ welcome:"Добро пожаловать", info:"Полная информация", info_sub:"Что входит в стоимость, время, цены", book:"Забронировать",
+    included:"В стоимость входит", i_rooms:"Цены и время", i_contact:"Адрес и контакты", i_insta:"Подписка на Instagram — скидка {d}%",
+    lead:"Сауна и бассейн", who:"Для кого бронируете?", staff:"Для сотрудников", back:"Назад", change:"изменить",
+    bookings:"Брони", s_room:"Зал", s_day:"День", s_dur:"Длительность", s_time:"Время начала", s_guests:"Гости", s_contact:"Контакты",
+    genders:{erkak:"Мужчины", ayol:"Женщины"}, session:"сеанс", seans:"Сеанс", mixed_note:"{room}: для всех — с {a} до {b} в любое время",
+    any_time:"Любое время", g_time:"{g}", per_person:"За каждого человека", whole:"Весь зал", h:"{n} ч", h2:"2 часа",
+    pp:"1 чел.", hall:"весь зал", today:"Сегодня", tomorrow:"Завтра", wd:["Вс","Пн","Вт","Ср","Чт","Пт","Сб"],
+    wdl:["воскресенье","понедельник","вторник","среда","четверг","пятница","суббота"],
+    mon:["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"],
+    tz:"время Ташкента", pick_time:"Выберите время", no_slots:"На этот день свободного времени нет — выберите другой.",
+    only1:"Нет свободных {d} ч. Попробуйте {o} ч.", ends:"до {t}",
+    people:"чел.", x_price:"чел. × {p}", flat_note:"До {n} человек цена не меняется", extra:"До {n} человек цена одна. Каждый дополнительный +{p}",
+    extra_now:"+{k} чел. × {p} = {s}", ig_title:"Скидка за Instagram −{d}%", ig_sub:"Если подпишетесь на наш аккаунт",
+    ig_s1:"Откройте наш Instagram и подпишитесь", ig_open:"Открыть аккаунт →", ig_user:"Ваш username в Instagram",
+    ig_need_open:"Сначала откройте наш аккаунт и подпишитесь", ig_ok:"✓ Подписка уже подтверждена — скидка сразу", ig_wait:"✓ Скидка добавлена. Администратор проверит подписку",
+    ig_req:"Укажите username в Instagram или отключите скидку",
+    f_name:"Имя", f_phone:"Телефон", continue:"Продолжить", review:"Проверьте бронь", confirm:"Подтвердить", edit:"Изменить",
+    k_room:"Зал", k_date:"Дата", k_time:"Время", k_guests:"Гости", k_calc:"Расчёт", k_contact:"Контакты", total:"Итого", sending:"Отправка…",
+    name_req:"Укажите имя", phone_req:"Укажите полный номер телефона", thanks:"Спасибо, {n}",
+    done_p:"Бронь принята. Когда администратор подтвердит, вы получите сообщение в Telegram.", no:"№", net:"Нет связи с сервером", slots_err:"Не удалось загрузить время", cur:"сум" },
+  en:{ welcome:"Welcome", info:"Full information", info_sub:"What's included, hours, prices", book:"Book now",
+    included:"Included in the price", i_rooms:"Prices & hours", i_contact:"Address & contacts", i_insta:"Follow us on Instagram — {d}% off",
+    lead:"Sauna & pool", who:"Who are you booking for?", staff:"Staff only", back:"Back", change:"change",
+    bookings:"Bookings", s_room:"Room", s_day:"Day", s_dur:"Duration", s_time:"Start time", s_guests:"Guests", s_contact:"Contact",
+    genders:{erkak:"Men", ayol:"Women"}, session:"session", seans:"Session", mixed_note:"{room}: open to everyone — any time {a}–{b}",
+    any_time:"Any time", g_time:"{g}", per_person:"Per person", whole:"Whole hall", h:"{n} h", h2:"2 hours",
+    pp:"per person", hall:"whole hall", today:"Today", tomorrow:"Tomorrow", wd:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],
+    wdl:["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],
+    mon:["January","February","March","April","May","June","July","August","September","October","November","December"],
+    tz:"Tashkent time", pick_time:"Pick a time", no_slots:"No free time left this day — please pick another.",
+    only1:"No free {d} h slots. Try {o} h.", ends:"until {t}",
+    people:"guests", x_price:"guests × {p}", flat_note:"Same price up to {n} guests", extra:"Same price up to {n} guests. Each extra guest +{p}",
+    extra_now:"+{k} guests × {p} = {s}", ig_title:"Instagram discount −{d}%", ig_sub:"If you follow our account",
+    ig_s1:"Open our Instagram and follow us", ig_open:"Open account →", ig_user:"Your Instagram username",
+    ig_need_open:"First open our account and follow", ig_ok:"✓ Your follow is already confirmed — discount applied", ig_wait:"✓ Discount added. Staff will check your follow",
+    ig_req:"Enter your Instagram username or turn the discount off",
+    f_name:"Name", f_phone:"Phone", continue:"Continue", review:"Review your booking", confirm:"Confirm", edit:"Edit",
+    k_room:"Room", k_date:"Date", k_time:"Time", k_guests:"Guests", k_calc:"Price", k_contact:"Contact", total:"Total", sending:"Sending…",
+    name_req:"Please enter your name", phone_req:"Please enter a full phone number", thanks:"Thank you, {n}",
+    done_p:"Booking received. You'll get a Telegram message once staff confirm it.", no:"#", net:"No connection to the server", slots_err:"Couldn't load times", cur:"UZS" },
+};
+
 /* ============ ilova ============ */
 const tg = window.Telegram?.WebApp;
 if (tg){ tg.ready(); tg.expand(); try{ tg.setHeaderColor("#0d0c0b"); tg.setBackgroundColor("#0d0c0b"); tg.disableVerticalSwipes?.(); }catch(e){} }
 const $ = id => document.getElementById(id);
 const haptic = () => { try{ tg?.HapticFeedback?.selectionChanged(); }catch(e){} };
-const money = x => Math.round(x).toString().replace(/\B(?=(\d{3})+(?!\d))/g," ") + " so'm";
 const hhmm = m => `${String(Math.floor(m/60)%24).padStart(2,"0")}:${String(m%60).padStart(2,"0")}`;
-const WD = ["Yakshanba","Dushanba","Seshanba","Chorshanba","Payshanba","Juma","Shanba"];
-const WDS = ["Ya","Du","Se","Ch","Pa","Ju","Sh"];
-const MON = ["yanvar","fevral","mart","aprel","may","iyun","iyul","avgust","sentabr","oktabr","noyabr","dekabr"];
 const U = id => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=1000&q=72`;
 const STOCK = { klassik: U("photo-1776763255290-147d82e85c08"), premium: U("photo-1776763255373-80346a458ed6") };
 const initData = tg?.initData || "";
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function pickLang(){
+  const q=new URLSearchParams(location.search).get("lang"); if(I18N[q]) return q;
+  const s=localStorage.getItem("bravo_lang"); if(I18N[s]) return s;
+  const c=(tg?.initDataUnsafe?.user?.language_code||"").slice(0,2); return c==="ru"?"ru":c==="en"?"en":"uz";
+}
+let LANG = pickLang();
+const L = (k, v={}) => { let s=(I18N[LANG][k] ?? I18N.uz[k]); if(typeof s!=="string") return s; for(const x in v) s=s.replaceAll("{"+x+"}", v[x]); return s; };
+const money = x => Math.round(x).toString().replace(/\B(?=(\d{3})+(?!\d))/g," ") + " " + L("cur");
+const tr = o => (o && typeof o==="object") ? (o[LANG] || o.uz) : o;
 
 let C = null;
-const S = { gender:null, room:null, date:null, start:null, dur:2, ppl:2, insta:false, slots:{} };
+const S = { gender:null, room:null, date:null, start:null, dur:2, ppl:2, insta:false, igOpened:false, igStatus:null, slots:{} };
 
-function toast(t){ $("toast").textContent=t; $("toast").classList.add("show"); clearTimeout(toast.t); toast.t=setTimeout(()=>$("toast").classList.remove("show"),3200); }
+function toast(t){ $("toast").textContent=t; $("toast").classList.add("show"); clearTimeout(toast.t); toast.t=setTimeout(()=>$("toast").classList.remove("show"),3500); }
 async function api(path, body){
   const r = await fetch("api/"+path, body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});
-  const j = await r.json(); if(!r.ok) throw new Error(j.error||"Xatolik"); return j;
+  const j = await r.json(); if(!r.ok) throw new Error(j.error||"Error"); return j;
 }
 const win = (k,g) => { const s=C.rooms[k].schedule; return s.all || s[g]; };
-const unitNote = r => r.pricing==="per_person" ? "1 kishi" : "butun zal";
-const priceOf = (k,h,p) => { const r=C.rooms[k]; let b=r.price_2h*h/2; if(r.pricing==="per_person") b*=p; return b; };
-const dateText = iso => { const d=new Date(iso+"T00:00"); return `${d.getDate()}-${MON[d.getMonth()]}, ${WD[d.getDay()].toLowerCase()}`; };
+const unitNote = r => r.pricing==="per_person" ? L("pp") : L("hall");
+const extraOf = (r,p) => (r.pricing==="flat" && r.included_people) ? Math.max(0,p-r.included_people) : 0;
+const priceOf = (k,h,p) => { const r=C.rooms[k]; let b=r.price_2h*h/2; if(r.pricing==="per_person") b*=p; else b+=extraOf(r,p)*(r.extra_person||0); return b; };
+const dateText = iso => { const d=new Date(iso+"T00:00"); return LANG==="en" ? `${L("wdl")[d.getDay()]}, ${d.getDate()} ${L("mon")[d.getMonth()]}` : `${d.getDate()}${LANG==="uz"?"-":" "}${L("mon")[d.getMonth()]}, ${L("wdl")[d.getDay()]}`; };
+
+/* --- til --- */
+function applyStatic(){
+  document.documentElement.lang = LANG;
+  document.querySelectorAll("[data-t]").forEach(e=>e.textContent=L(e.dataset.t));
+  document.querySelectorAll("[data-langs]").forEach(box=>{
+    box.innerHTML=["uz","ru","en"].map(l=>`<button data-l="${l}" class="${l===LANG?"sel":""}">${l.toUpperCase()}</button>`).join("");
+    box.querySelectorAll("button").forEach(b=>b.onclick=()=>setLang(b.dataset.l));
+  });
+  $("name").placeholder = L("f_name");
+  if(!$("brand").innerHTML) $("brand").innerHTML = "BRAVO".split("").map((c,i)=>`<span style="animation-delay:${1.35+i*.09}s">${c}</span>`).join("");
+  if($("infoSheet").classList.contains("on")) renderInfo();
+}
+function setLang(l){
+  if(l===LANG) return; LANG=l; localStorage.setItem("bravo_lang",l); haptic();
+  if(initData) api("lang",{initData,lang:l}).catch(()=>{});
+  renderAll();
+}
+function renderAll(){
+  applyStatic(); if(!C) return;
+  $("instaTitle").textContent=L("ig_title",{d:C.discount});
+  renderIntro(); if(S.gender){ $("genderText").textContent=`${L("genders")[S.gender]} ${L("session")} ·`; renderRooms(); }
+  renderDays(); renderTimes(); igRender();
+}
+
+/* --- Orqaga: Telegram tugmasi + sahifadagi tugma --- */
+/* --- To'liq ma'lumot --- */
+function renderInfo(){
+  if(!C) return;
+  const inc = C.included.map((x,i)=>`<div class="${i===C.included.length-1&&C.included.length%2?"wide":""}"><i>${x.icon}</i><span>${esc(x[LANG]||x.uz)}</span></div>`).join("");
+  const rooms = Object.values(C.rooms).map(r=>{
+    const sch = r.mixed ? `${L("any_time")} · ${hhmm(r.schedule.all[0])}–${hhmm(r.schedule.all[1])}`
+      : Object.entries(r.schedule).map(([g,w])=>`${L("genders")[g]} ${hhmm(w[0])}–${hhmm(w[1])}`).join(" · ");
+    const pr = `${L("h",{n:2})} — ${money(r.price_2h)} · ${L("h",{n:1})} — ${money(r.price_2h/2)} (${unitNote(r)})`;
+    const ex = r.pricing==="flat" && r.included_people ? `<span>${L("extra",{n:r.included_people,p:money(r.extra_person)})}</span>` : "";
+    return `<div class="rm"><b>${esc(tr(r.name))}</b><span>${esc(tr(r.desc))}</span><span>${pr}</span>${ex}<span>${sch} · ${L("tz")}</span></div>`;
+  }).join("");
+  $("infoBody").innerHTML = `<h4>${L("included")}</h4><div class="inc">${inc}</div>
+    <h4>${L("i_rooms")}</h4>${rooms}
+    <p class="hint">📸 ${L("i_insta",{d:C.discount})}</p>
+    <h4>${L("i_contact")}</h4><div class="rm"><span>${esc(C.address)}</span><span><a href="tel:${esc(C.phone)}">${esc(C.phone)}</a></span></div>`;
+}
+function infoSheet(on){ if(on) renderInfo(); $("infoSheet").classList.toggle("on",on); $("veil").classList.toggle("on",on); syncBack(); }
+document.querySelectorAll("[data-info]").forEach(b=>b.onclick=()=>{ haptic(); infoSheet(true); });
+$("infoBook").onclick=()=>{ infoSheet(false); if(!$("intro").classList.contains("hide")) document.querySelector(".gbtn")?.scrollIntoView({block:"center"}); };
+
+function goBack(){
+  if($("infoSheet").classList.contains("on")) return infoSheet(false);
+  if($("sheet").classList.contains("on")) return sheet(false);
+  if($("admin").classList.contains("show")) return closeAdmin();
+  if(!$("intro").classList.contains("hide")) return tg?.close();
+  showIntro();
+}
+function syncBack(){
+  if(!tg?.BackButton) return;
+  const atIntro = !$("intro").classList.contains("hide") && !$("admin").classList.contains("show") && !$("infoSheet").classList.contains("on");
+  atIntro ? tg.BackButton.hide() : tg.BackButton.show();
+}
+tg?.BackButton?.onClick(goBack);
+$("backTop").onclick=goBack;
 
 /* --- kirish --- */
 function renderIntro(){
   const k = Object.keys(C.rooms).find(k=>!C.rooms[k].mixed);
-  $("gbtns").innerHTML = Object.entries(C.genders).map(([g,label])=>{
+  $("gbtns").innerHTML = ["erkak","ayol"].map(g=>{
     const w = k ? win(k,g) : null;
-    return `<button class="gbtn" data-g="${g}"><div><b>${label}</b><span>${w?`Seans ${hhmm(w[0])} – ${hhmm(w[1])}`:""}</span></div><i>→</i></button>`;
+    return `<button class="gbtn" data-g="${g}"><div><b>${L("genders")[g]}</b><span>${w?`${L("seans")} ${hhmm(w[0])} – ${hhmm(w[1])}`:""}</span></div><i>→</i></button>`;
   }).join("");
-  const mixed = Object.values(C.rooms).find(r=>r.mixed);
-  if (mixed){ const w=mixed.schedule.all; $("mixNote").textContent=`${mixed.name}da farqi yo'q — ${hhmm(w[0])} dan ${hhmm(w[1])} gacha istalgan vaqt`; }
+  const mk = Object.keys(C.rooms).find(k=>C.rooms[k].mixed);
+  if (mk){ const w=C.rooms[mk].schedule.all; $("mixNote").textContent=L("mixed_note",{room:tr(C.rooms[mk].name), a:hhmm(w[0]), b:hhmm(w[1])}); }
   document.querySelectorAll(".gbtn").forEach(b=>b.onclick=()=>{ haptic(); chooseGender(b.dataset.g); });
 }
+function showIntro(){ $("intro").classList.remove("hide"); document.body.classList.add("lock"); window.scrollTo(0,0); syncBack(); }
 function chooseGender(g){
   S.gender=g; S.start=null; localStorage.setItem("bravo_gender",g);
-  $("genderText").textContent = `${C.genders[g]} seansi ·`;
-  $("intro").classList.add("hide"); document.body.classList.remove("lock");
+  $("genderText").textContent = `${L("genders")[g]} ${L("session")} ·`;
+  $("intro").classList.add("hide"); document.body.classList.remove("lock"); syncBack();
   renderRooms(); loadSlots();
 }
-$("genderChip").onclick=()=>{ $("intro").classList.remove("hide"); document.body.classList.add("lock"); window.scrollTo(0,0); };
+$("genderChip").onclick=showIntro;
 
 /* --- joy --- */
 function renderRooms(){
   $("rooms").innerHTML = Object.entries(C.rooms).map(([k,r])=>{
     const w = win(k,S.gender);
     return `<button class="room ${S.room===k?"sel":""}" data-k="${k}">
-      <div class="ph"><img loading="lazy" src="${r.photo||STOCK[k]}" alt=""><span class="tag">${r.mixed?"Istalgan vaqt":C.genders[S.gender]+" vaqti"} · ${hhmm(w[0])}–${hhmm(w[1])}</span></div>
+      <div class="ph"><img loading="lazy" src="${r.photo||STOCK[k]}" alt=""><span class="tag">${r.mixed?L("any_time"):L("g_time",{g:L("genders")[S.gender]})} · ${hhmm(w[0])}–${hhmm(w[1])}</span></div>
       <div class="row"><span class="rad"></span>
-        <span class="info"><span class="name">${r.name}</span><span class="desc">${r.pricing==="per_person"?"Har bir kishi uchun":"Butun zal, kishi sonidan qat'i nazar"}</span></span>
-        <span class="price"><b>${money(r.price_2h)}</b><small>2 soat</small></span></div>
+        <span class="info"><span class="name">${esc(tr(r.name))}</span><span class="desc">${r.pricing==="per_person"?L("per_person"):(r.included_people?L("flat_note",{n:r.included_people}):L("whole"))}</span></span>
+        <span class="price"><b>${money(r.price_2h)}</b><small>${L("h2")}</small></span></div>
     </button>`;}).join("");
   document.querySelectorAll(".room").forEach(b=>b.onclick=()=>{ S.room=b.dataset.k; S.start=null; haptic();
     S.ppl=Math.min(S.ppl,C.rooms[S.room].capacity); renderRooms(); loadSlots(); });
@@ -390,52 +595,91 @@ function renderRooms(){
 
 /* --- kun --- */
 function renderDays(){
+  if(!C) return;
   const t=new Date(C.today+"T00:00"), out=[];
   for(let i=0;i<C.days_ahead;i++){ const d=new Date(t); d.setDate(t.getDate()+i);
     const iso=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
-    out.push(`<button class="day ${S.date===iso?"sel":""}" data-d="${iso}"><small>${i===0?"Bugun":i===1?"Ertaga":WDS[d.getDay()]}</small><b>${d.getDate()}</b></button>`); }
+    out.push(`<button class="day ${S.date===iso?"sel":""}" data-d="${iso}"><small>${i===0?L("today"):i===1?L("tomorrow"):L("wd")[d.getDay()]}</small><b>${d.getDate()}</b></button>`); }
   $("days").innerHTML=out.join(""); $("dayName").textContent=dateText(S.date);
   document.querySelectorAll(".day").forEach(b=>b.onclick=()=>{ S.date=b.dataset.d; S.start=null; haptic(); renderDays(); loadSlots(); });
 }
 
-/* --- vaqt (server bo'sh vaqtlarni hisoblaydi) --- */
+/* --- vaqt: avval davomiylik, keyin aniq oraliq (17:30 – 19:30) --- */
 async function loadSlots(){
   if(!S.gender) return;
   $("times").classList.add("loading");
   try{ const j=await api(`slots?room=${S.room}&gender=${S.gender}&date=${S.date}`); S.slots=Object.fromEntries(j.slots.map(s=>[s.start,s.durations])); }
-  catch(e){ S.slots={}; toast("Vaqtlarni yuklab bo'lmadi"); }
+  catch(e){ S.slots={}; toast(L("slots_err")); }
   $("times").classList.remove("loading");
-  if(S.start!==null && !S.slots[S.start]) S.start=null;
+  if(S.start!==null && !(S.slots[S.start]||[]).includes(S.dur)) S.start=null;
   renderTimes();
 }
 function renderTimes(){
-  const [ws,we]=win(S.room,S.gender), minD=Math.min(...C.durations), out=[];
-  $("winText").textContent=`${C.rooms[S.room].mixed?"Istalgan vaqt":C.genders[S.gender]+" seansi"} · ${hhmm(ws)}–${hhmm(we)}`;
-  for(let m=ws;m+minD*60<=we;m+=C.step)
-    out.push(`<button class="time ${S.start===m?"sel":""}" data-m="${m}" ${S.slots[m]?"":"disabled"}>${hhmm(m)}</button>`);
-  $("times").innerHTML = Object.keys(S.slots).length ? out.join("") : `<div class="empty" style="grid-column:1/-1">Bu kunda bo'sh vaqt qolmagan — boshqa kunni tanlang.</div>`;
-  document.querySelectorAll(".time").forEach(b=>b.onclick=()=>{ S.start=+b.dataset.m; haptic();
-    if(!S.slots[S.start].includes(S.dur)) S.dur=S.slots[S.start][0]; renderTimes(); });
+  if(!C || !S.gender) return;
+  const [ws,we]=win(S.room,S.gender), out=[];
+  $("winText").textContent=`${C.rooms[S.room].mixed?L("any_time"):L("genders")[S.gender]} · ${hhmm(ws)}–${hhmm(we)} · ${L("tz")}`;
+  let free=0;
+  for(let m=ws;m+S.dur*60<=we;m+=C.step){
+    const ok=(S.slots[m]||[]).includes(S.dur); if(ok) free++;
+    out.push(`<button class="time ${S.start===m?"sel":""}" data-m="${m}" ${ok?"":"disabled"}>${hhmm(m)}<small>${L("ends",{t:hhmm(m+S.dur*60)})}</small></button>`);
+  }
+  const anyFree = Object.keys(S.slots).length>0;
+  $("times").innerHTML = free ? out.join("") : `<div class="empty">${L("no_slots")}</div>`;
+  const other = C.durations.find(d=>d!==S.dur && Object.values(S.slots).some(v=>v.includes(d)));
+  $("timeHint").textContent = (!free && anyFree && other) ? L("only1",{d:S.dur,o:other}) : "";
+  document.querySelectorAll(".time").forEach(b=>b.onclick=()=>{ S.start=+b.dataset.m; haptic(); renderTimes(); });
   update();
 }
 
 /* --- hisob --- */
 function update(){
-  const r=C.rooms[S.room], ok=S.start!==null?S.slots[S.start]:C.durations;
-  $("durs").innerHTML=C.durations.map(d=>`<button class="pill ${S.dur===d?"sel":""}" data-d="${d}" ${ok.includes(d)?"":"disabled"}>
-      <b>${d} soat</b><span>${money(r.price_2h*d/2)} · ${unitNote(r)}</span></button>`).join("");
-  document.querySelectorAll(".pill").forEach(b=>b.onclick=()=>{ S.dur=+b.dataset.d; haptic(); update(); });
+  if(!C||!S.room) return;
+  const r=C.rooms[S.room];
+  $("durs").innerHTML=C.durations.map(d=>`<button class="pill ${S.dur===d?"sel":""}" data-d="${d}">
+      <b>${L("h",{n:d})}</b><span>${money(r.price_2h*d/2)} · ${unitNote(r)}</span></button>`).join("");
+  document.querySelectorAll(".pill").forEach(b=>b.onclick=()=>{ S.dur=+b.dataset.d; haptic();
+    if(S.start!==null && !(S.slots[S.start]||[]).includes(S.dur)) S.start=null; renderTimes(); });
   $("pplv").textContent=S.ppl; $("minus").disabled=S.ppl<=1; $("plus").disabled=S.ppl>=r.capacity;
-  $("pplnote").textContent = r.pricing==="per_person" ? `kishi × ${money(r.price_2h*S.dur/2)}` : "kishi · narx o'zgarmaydi";
+  $("pplnote").textContent = r.pricing==="per_person" ? L("x_price",{p:money(r.price_2h*S.dur/2)}) : L("people");
+  const ex=extraOf(r,S.ppl);
+  $("extraHint").textContent = r.pricing==="flat" && r.included_people
+    ? (ex ? L("extra_now",{k:ex,p:money(r.extra_person),s:money(ex*r.extra_person)}) : L("extra",{n:r.included_people,p:money(r.extra_person)})) : "";
   $("sw").classList.toggle("on",S.insta); $("igmore").classList.toggle("on",S.insta);
   const base=priceOf(S.room,S.dur,S.ppl), disc=S.insta?C.discount:0;
   $("total").textContent=money(base*(100-disc)/100); $("old").textContent=disc?money(base):"";
-  $("sumNote").textContent = S.start===null ? "Vaqtni tanlang" : `${hhmm(S.start)}–${hhmm(S.start+S.dur*60)} · ${S.ppl} kishi${disc?` · −${disc}%`:""}`;
-  $("go").disabled = !(S.start!==null && ok.includes(S.dur));
+  $("sumNote").textContent = S.start===null ? L("pick_time") : `${dateText(S.date).split(",")[0]} · ${hhmm(S.start)}–${hhmm(S.start+S.dur*60)} · ${S.ppl} ${L("people")}${disc?` · −${disc}%`:""}`;
+  $("go").disabled = !(S.start!==null && (S.slots[S.start]||[]).includes(S.dur));
 }
 $("minus").onclick=()=>{ if(S.ppl>1){S.ppl--;haptic();update();} };
 $("plus").onclick=()=>{ if(S.ppl<C.rooms[S.room].capacity){S.ppl++;haptic();update();} };
-$("instaToggle").onclick=()=>{ S.insta=!S.insta; haptic(); update(); if(S.insta) setTimeout(()=>$("ig").focus(),150); };
+
+/* --- Instagram: 1) sahifani ochish  2) username — server formatni, bir akkaunt=bir mijoz qoidasini va oldingi tasdiqni tekshiradi --- */
+$("instaToggle").onclick=()=>{ S.insta=!S.insta; haptic(); update(); igRender(); };
+$("igOpen").onclick=()=>{
+  S.igOpened=true; sessionStorage.setItem("bravo_ig_open","1");
+  tg?.openLink ? tg.openLink(C.instagram) : window.open(C.instagram,"_blank");
+  igRender(); setTimeout(()=>$("ig").focus(),300);
+};
+function igRender(){
+  $("igStep1").classList.toggle("done",S.igOpened);
+  $("ig").disabled=!S.igOpened;
+  const m=$("igMsg");
+  if(!S.igOpened){ m.className="igmsg"; m.textContent=L("ig_need_open"); }
+  else if(S.igStatus==="verified"){ m.className="igmsg ok"; m.textContent=L("ig_ok"); }
+  else if(S.igStatus==="ok"){ m.className="igmsg ok"; m.textContent=L("ig_wait"); }
+  else if(S.igStatus && S.igStatus.err){ m.className="igmsg bad"; m.textContent=S.igStatus.err; }
+  else { m.className="igmsg"; m.textContent=""; }
+  $("igStep2").classList.toggle("done", S.igStatus==="ok"||S.igStatus==="verified");
+}
+let igTimer;
+$("ig").addEventListener("input",()=>{ S.igStatus=null; igRender(); clearTimeout(igTimer); igTimer=setTimeout(igCheck,600); });
+async function igCheck(){
+  const v=$("ig").value.trim(); if(!v) return;
+  try{ const j=await api("insta",{initData,instagram:v,lang:LANG}); S.igStatus = j.status==="verified" ? "verified" : "ok"; }
+  catch(e){ S.igStatus={err:e.message}; }
+  igRender();
+}
+
 $("phone").addEventListener("focus",e=>{ if(!e.target.value) e.target.value="+998 "; });
 $("phone").addEventListener("input",e=>{
   let d=e.target.value.replace(/\D/g,""); if(!d.startsWith("998")) d="998"+d; d=d.slice(0,12);
@@ -445,46 +689,53 @@ $("phone").addEventListener("input",e=>{
 $("name").addEventListener("input",e=>e.target.classList.remove("bad"));
 
 /* --- tekshirish oynasi --- */
-function sheet(on){ $("sheet").classList.toggle("on",on); $("veil").classList.toggle("on",on); }
-$("veil").onclick=$("backBtn").onclick=()=>sheet(false);
-$("go").onclick=()=>{
-  const name=$("name").value.trim(), phone=$("phone").value.replace(/\D/g,""), ig=$("ig").value.trim();
-  if(!name){ $("name").classList.add("bad"); $("name").scrollIntoView({block:"center"}); toast("Ismingizni yozing"); return; }
-  if(phone.length<12){ $("phone").classList.add("bad"); $("phone").scrollIntoView({block:"center"}); toast("Telefon raqamini to'liq yozing"); return; }
-  if(S.insta&&!ig){ $("ig").scrollIntoView({block:"center"}); toast("Instagram username'ingizni yozing yoki chegirmani o'chiring"); return; }
-  const r=C.rooms[S.room], base=priceOf(S.room,S.dur,S.ppl), disc=S.insta?C.discount:0;
-  const rows=[["Joy",r.name],["Seans",r.mixed?"Erkak-ayol farqi yo'q":C.genders[S.gender]],["Sana",dateText(S.date)],
-    ["Vaqt",`${hhmm(S.start)} – ${hhmm(S.start+S.dur*60)}`],["Mehmonlar",`${S.ppl} kishi`],
-    ["Hisob", r.pricing==="per_person"?`${money(r.price_2h*S.dur/2)} × ${S.ppl}`:`${S.dur} soat, butun zal`]];
+function sheet(on){ $("sheet").classList.toggle("on",on); $("veil").classList.toggle("on",on); syncBack(); }
+$("backBtn").onclick=()=>sheet(false);
+$("veil").onclick=()=>{ sheet(false); infoSheet(false); };
+$("go").onclick=async()=>{
+  const name=$("name").value.trim(), phone=$("phone").value.replace(/\D/g,"");
+  if(!name){ $("name").classList.add("bad"); $("name").scrollIntoView({block:"center"}); toast(L("name_req")); return; }
+  if(phone.length<12){ $("phone").classList.add("bad"); $("phone").scrollIntoView({block:"center"}); toast(L("phone_req")); return; }
+  if(S.insta){
+    if(!S.igOpened){ $("igOpen").scrollIntoView({block:"center"}); toast(L("ig_need_open")); return; }
+    if(!$("ig").value.trim()){ $("ig").scrollIntoView({block:"center"}); toast(L("ig_req")); return; }
+    if(!(S.igStatus==="ok"||S.igStatus==="verified")){ await igCheck(); if(!(S.igStatus==="ok"||S.igStatus==="verified")){ $("ig").scrollIntoView({block:"center"}); toast(S.igStatus?.err||L("ig_req")); return; } }
+  }
+  const r=C.rooms[S.room], base=priceOf(S.room,S.dur,S.ppl), disc=S.insta?C.discount:0, ex=extraOf(r,S.ppl);
+  const unit=r.price_2h*S.dur/2;
+  const rows=[[L("k_room"),esc(tr(r.name))],[L("seans"),r.mixed?L("any_time"):L("genders")[S.gender]],[L("k_date"),dateText(S.date)],
+    [L("k_time"),`${hhmm(S.start)} – ${hhmm(S.start+S.dur*60)} (${L("h",{n:S.dur})}) · ${L("tz")}`],[L("k_guests"),`${S.ppl} ${L("people")}`],
+    [L("k_calc"), r.pricing==="per_person"?`${money(unit)} × ${S.ppl}`:`${L("h",{n:S.dur})}, ${L("hall")}: ${money(unit)}`]];
+  if(ex) rows.push(["", L("extra_now",{k:ex,p:money(r.extra_person),s:money(ex*r.extra_person)})]);
   if(disc) rows.push(["Instagram",`−${disc}% (−${money(base*disc/100)})`]);
-  rows.push(["Aloqa",`${name}, +${phone}`]);
+  rows.push([L("k_contact"),`${esc(name)}, +${phone}`]);
   $("review").innerHTML = rows.map(([k,v])=>`<div class="kv"><span>${k}</span><b>${v}</b></div>`).join("")
-    + `<div class="kv total"><span>Jami</span><b>${money(base*(100-disc)/100)}</b></div>`;
+    + `<div class="kv total"><span>${L("total")}</span><b>${money(base*(100-disc)/100)}</b></div>`;
   haptic(); sheet(true);
 };
 $("confirmBtn").onclick=async()=>{
-  const btn=$("confirmBtn"); btn.disabled=true; btn.textContent="Yuborilmoqda…";
+  const btn=$("confirmBtn"); btn.disabled=true; btn.textContent=L("sending");
   try{
-    const j=await api("book",{initData,room:S.room,gender:S.gender,date:S.date,start:S.start,hours:S.dur,people:S.ppl,
+    const j=await api("book",{initData,lang:LANG,room:S.room,gender:S.gender,date:S.date,start:S.start,hours:S.dur,people:S.ppl,
       name:$("name").value.trim(),phone:$("phone").value,instagram:S.insta?$("ig").value.trim():null});
     try{ tg?.HapticFeedback?.notificationOccurred("success"); }catch(e){}
     const b=j.booking; sheet(false);
-    $("doneTitle").textContent=`Rahmat, ${b.name}`;
-    $("doneDet").innerHTML=`Bron №${b.id}<br>${b.room}<br>${b.date_text}, ${b.time}<br>${b.people} kishi · ${money(b.price)}`;
-    $("done").classList.add("show"); setTimeout(()=>tg?.close(),8000);
+    $("doneTitle").textContent=L("thanks",{n:b.name});
+    $("doneDet").innerHTML=`${L("no")}${b.id}<br>${esc(b.room)}<br>${b.date_text}, ${b.time}<br>${b.people} ${L("people")} · ${money(b.price)}`;
+    $("done").classList.add("show"); tg?.BackButton?.hide(); setTimeout(()=>tg?.close(),8000);
   }catch(e){ toast(e.message); sheet(false); loadSlots(); }
-  btn.disabled=false; btn.textContent="Tasdiqlash";
+  btn.disabled=false; btn.textContent=L("confirm");
 };
 
-/* ============ ADMIN ============ */
+/* ============ ADMIN (o'zbekcha) ============ */
 let A = { tab:"pending", list:[], owner:false, admins:[] };
 async function openAdmin(){
-  $("admin").classList.add("show"); document.body.classList.add("lock");
+  $("admin").classList.add("show"); document.body.classList.add("lock"); syncBack();
   let me={admin:false}; try{ me=await api("me",{initData}); }catch(e){}
   A.owner = !!me.owner;
   me.admin ? loadAdmin() : renderLogin();
 }
-function closeAdmin(){ $("admin").classList.remove("show"); if($("intro").classList.contains("hide")) document.body.classList.remove("lock"); history.replaceState(null,"",location.pathname); }
+function closeAdmin(){ $("admin").classList.remove("show"); if($("intro").classList.contains("hide")) document.body.classList.remove("lock"); history.replaceState(null,"",location.pathname+location.search); syncBack(); }
 $("aClose").onclick=closeAdmin; $("aRefresh").onclick=()=>loadAdmin();
 $("adminBtn").onclick=openAdmin; $("staffLink").onclick=openAdmin;
 
@@ -507,15 +758,17 @@ async function loadAdmin(){
        if(A.owner) A.admins=(await api("admin/admins",{initData})).admins; }catch(e){ toast(e.message); }
   $("aBody").classList.remove("loading"); renderAdmin();
 }
+const fmtUZ = x => Math.round(x).toString().replace(/\B(?=(\d{3})+(?!\d))/g," ")+" so'm";
 function tabsHtml(){
-  const pend=A.list.filter(b=>b.status==="pending").length;
+  const pend=A.list.filter(b=>b.status==="pending").length, ig=A.list.filter(b=>b.insta_status==="claimed").length;
   return `<div class="tabs"><button data-t="pending" class="${A.tab==="pending"?"sel":""}">Kutilmoqda · ${pend}</button>
+    <button data-t="insta" class="${A.tab==="insta"?"sel":""}">Instagram · ${ig}</button>
     <button data-t="all" class="${A.tab==="all"?"sel":""}">Hammasi · ${A.list.length}</button>
     ${A.owner?`<button data-t="admins" class="${A.tab==="admins"?"sel":""}">Adminlar · ${A.admins.length}</button>`:""}</div>`;
 }
 function bindTabs(){ document.querySelectorAll(".tabs button").forEach(x=>x.onclick=()=>{ A.tab=x.dataset.t; renderAdmin(); }); }
 function renderAdmins(){
-  let html=tabsHtml()+`<p style="color:var(--muted);font-size:13px;margin:0 0 14px">Yangi admin taklif havolasini ochib "Start" bosishi bilan admin bo'ladi va barcha bronlarni ko'radi.</p>`;
+  let html=tabsHtml()+`<p style="color:var(--muted);font-size:13px;margin:0 0 14px">Yangi admin taklif havolasini ochib "Start" bosishi bilan admin bo'ladi.</p>`;
   for(const a of A.admins) html+=`<div class="bk"><div class="top"><div><div class="tm" style="font-size:16px">${esc(a.name||"—")}</div>
       <div class="meta">${a.owner?"Asosiy admin":"Admin"}</div></div>
       ${a.owner?`<span class="st confirmed">Asosiy</span>`:`<button class="st" data-rm="${a.id}" style="color:var(--bad)">O'chirish</button>`}</div></div>`;
@@ -538,46 +791,53 @@ function renderAdmins(){
 }
 function renderAdmin(){
   if(A.tab==="admins") return renderAdmins();
-  const pend=A.list.filter(b=>b.status==="pending");
-  const list = A.tab==="pending" ? pend : A.list;
+  const list = A.tab==="pending" ? A.list.filter(b=>b.status==="pending") : A.tab==="insta" ? A.list.filter(b=>b.insta_status==="claimed") : A.list;
   let html=tabsHtml();
-  if(!list.length) html+=`<div class="empty">${A.tab==="pending"?"Yangi bron yo'q.":"Kelgusi bronlar yo'q."}</div>`;
+  if(!list.length) html+=`<div class="empty">Bu yerda hozircha hech narsa yo'q.</div>`;
   let last="";
   for(const b of list){
     if(b.date!==last){ html+=`<div class="dgroup">${b.date_text}</div>`; last=b.date; }
+    const h=(b.instagram||"").replace(/^@/,"");
+    const igLine = b.instagram ? `<div class="ig">Instagram: <a href="https://www.instagram.com/${esc(h)}/" target="_blank">${esc(b.instagram)}</a> — ${
+      b.insta_status==="claimed"?"⏳ tekshirish kerak":b.insta_status==="verified"?"✅ tasdiqlangan":"❌ obuna yo'q"}</div>` : "";
+    const igActs = b.insta_status==="claimed" ? `<div class="acts"><button data-ig="${b.id}" data-ok="0">📸 Obuna yo'q</button><button class="yes" data-ig="${b.id}" data-ok="1">📸 Obuna bor</button></div>`
+      : (b.insta_status==="verified" ? `<div class="acts"><button data-ig="${b.id}" data-ok="0">📸 Obunadan chiqib ketgan</button></div>` : "");
     html+=`<div class="bk"><div class="top"><div><div class="tm">${b.time}</div>
-        <div class="meta">${b.room}${b.gender?` · ${b.gender}`:""} · ${b.people} kishi · ${money(b.price)}${b.discount?` (−${b.discount}%)`:""}</div></div>
+        <div class="meta">${esc(b.room)}${b.gender?` · ${b.gender}`:""} · ${b.people} kishi · ${fmtUZ(b.price)}${b.discount?` (−${b.discount}%)`:""}</div></div>
         <span class="st ${b.status}">${b.status==="pending"?"Kutilmoqda":"Tasdiqlangan"}</span></div>
-      <div class="who"><span>${esc(b.name)}${b.username?` · @${esc(b.username)}`:""}${b.instagram?`<br><small style="color:var(--muted)">Instagram: ${esc(b.instagram)}</small>`:""}</span>
-        <a href="tel:${esc(b.phone)}">${esc(b.phone)}</a></div>
+      <div class="who"><span>${esc(b.name)}${b.username?` · @${esc(b.username)}`:""}</span><a href="tel:${esc(b.phone)}">${esc(b.phone)}</a></div>
+      ${igLine}${igActs}
       ${b.status==="pending"?`<div class="acts"><button data-id="${b.id}" data-a="no">Rad etish</button><button class="yes" data-id="${b.id}" data-a="ok">Tasdiqlash</button></div>`:""}
     </div>`;
   }
   $("aBody").innerHTML=html; bindTabs();
-  document.querySelectorAll(".acts button").forEach(x=>x.onclick=async()=>{
+  const upd = nb => { A.list = nb.status==="rejected" ? A.list.filter(b=>b.id!==nb.id) : A.list.map(b=>b.id===nb.id?nb:b); renderAdmin(); };
+  document.querySelectorAll("[data-a]").forEach(x=>x.onclick=async()=>{
     x.disabled=true;
-    try{ const j=await api("admin/decide",{initData,id:+x.dataset.id,action:x.dataset.a});
-      A.list = j.booking.status==="rejected" ? A.list.filter(b=>b.id!==j.booking.id) : A.list.map(b=>b.id===j.booking.id?j.booking:b);
-      try{ tg?.HapticFeedback?.notificationOccurred("success"); }catch(e){}
-      toast(x.dataset.a==="ok"?"Tasdiqlandi — mijozga xabar yuborildi":"Rad etildi — mijozga xabar yuborildi"); renderAdmin();
-    }catch(e){ toast(e.message); loadAdmin(); }
+    try{ const j=await api("admin/decide",{initData,id:+x.dataset.id,action:x.dataset.a}); toast(x.dataset.a==="ok"?"Tasdiqlandi — mijozga xabar yuborildi":"Rad etildi — mijozga xabar yuborildi"); upd(j.booking); }
+    catch(e){ toast(e.message); loadAdmin(); }
+  });
+  document.querySelectorAll("[data-ig]").forEach(x=>x.onclick=async()=>{
+    x.disabled=true;
+    try{ const j=await api("admin/insta",{initData,id:+x.dataset.ig,ok:x.dataset.ok==="1"});
+      toast(x.dataset.ok==="1"?"Obuna tasdiqlandi":"Chegirma olib tashlandi, narx qayta hisoblandi"); upd(j.booking); }
+    catch(e){ toast(e.message); loadAdmin(); }
   });
 }
-const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 /* ============ start ============ */
 (async()=>{
   document.body.classList.add("lock");
+  S.igOpened = sessionStorage.getItem("bravo_ig_open")==="1";
+  applyStatic();
   makeSteam($("introSteam"), {count:30, alpha:.22, size:[140,320], speed:[.25,.6]});
   makeSteam($("heroSteam"),  {count:18, alpha:.16, size:[110,260], speed:[.2,.45]});
   makeSteam($("pageSteam"),  {count:10, alpha:.05, size:[220,420], speed:[.12,.25]});
-  try{ C=await api("config"); }catch(e){ toast("Server bilan aloqa yo'q"); return; }
-  $("instaTitle").textContent=`Instagram chegirmasi −${C.discount}%`; $("follow").href=C.instagram;
+  try{ C=await api("config"); }catch(e){ toast(L("net")); return; }
   const u=tg?.initDataUnsafe?.user; if(u) $("name").value=[u.first_name,u.last_name].filter(Boolean).join(" ");
   S.date=C.today; S.room=Object.keys(C.rooms)[0];
-  renderIntro(); renderDays();
-  const saved=localStorage.getItem("bravo_gender");
-  if(saved && C.genders[saved]) $("intro").querySelector(`[data-g="${saved}"]`)?.classList.add("last");
+  if(initData && new URLSearchParams(location.search).get("lang")) api("lang",{initData,lang:LANG}).catch(()=>{});
+  renderAll(); syncBack();
   if(location.hash==="#admin") openAdmin();
   if(initData) api("me",{initData}).then(m=>m.admin&&$("adminBtn").classList.add("on")).catch(()=>{});
 })();

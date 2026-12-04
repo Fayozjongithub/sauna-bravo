@@ -1,9 +1,10 @@
 ﻿"""Bravo Sauna — Telegram bron boti (aiogram 3) + Mini App serveri.
 
-Mijoz: erkak/ayol → joy → kun → bo'sh vaqt → davomiylik → mehmonlar → chegirma → ism → telefon → tasdiq.
+Mijoz bron sahifasida (Mini App): til → erkak/ayol → joy → kun → davomiylik → bo'sh vaqt → mehmonlar
+→ Instagram chegirma → ism, telefon → tekshirish → tasdiq.
 Oddiy saunada erkaklar va ayollar vaqti alohida, premiumda farqi yo'q (config.py → ROOMS[...]["schedule"]).
 Bir vaqtga faqat bitta bron: db.add_if_free() tekshirish va yozishni bitta qulflangan tranzaksiyada qiladi.
-Admin bo'lish: botga  /admin MAXFIY_KALIT  yoki bron sahifasida "Xodimlar uchun" → kalit.
+Mijozga xabarlar 3 tilda (i18n.py), adminlarga o'zbekcha.
 """
 import asyncio
 import csv
@@ -40,46 +41,23 @@ from aiogram.types import (
     MenuButtonWebApp,
     Message,
     ReplyKeyboardMarkup,
-    ReplyKeyboardRemove,
     WebAppInfo,
 )
 from aiohttp import web
 
 import config as cfg
 import db
+from i18n import DEFAULT, GENDERS, LANG_BUTTONS, LANGS, MONTHS, WEEKDAYS, all_texts, norm, t
 
 TZ = ZoneInfo(cfg.TIMEZONE)
 ASSETS = Path(__file__).with_name("assets")
 PHOTOS = ASSETS / "rooms"   # assets/rooms/klassik/*.jpg, assets/rooms/premium/*.jpg
 WEB_DIR = Path(__file__).with_name("webapp")
 router = Router()
-
-WEEKDAYS = ["Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba", "Yakshanba"]
-WD_SHORT = ["Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya"]
-MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul",
-          "avgust", "sentabr", "oktabr", "noyabr", "dekabr"]
 LINE = "┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈"
-
-BTN_BOOK = "Joy band qilish"
-BTN_PRICES = "Narxlar va vaqtlar"
-BTN_MY = "Mening bronlarim"
-BTN_CONTACT = "Manzil va aloqa"
-STEPS = 8
-WEBAPP_URL = ""  # ishga tushganda aniqlanadi (cfg.WEBAPP_URL yoki cloudflared tunnel)
-
-
-class Booking(StatesGroup):
-    gender = State()
-    room = State()
-    day = State()
-    time = State()
-    duration = State()
-    people = State()
-    insta = State()
-    insta_name = State()
-    name = State()
-    phone = State()
-    confirm = State()
+WEBAPP_URL = ""     # ishga tushganda aniqlanadi
+BOT_USERNAME = ""   # ishga tushganda aniqlanadi
+HANDLE_RE = re.compile(r"^[A-Za-z0-9._]{1,30}$")
 
 
 class Feedback(StatesGroup):
@@ -96,15 +74,16 @@ def today0() -> datetime:
     return now().replace(hour=0, minute=0, second=0, microsecond=0)
 
 
+def user_lang(uid: int, tg_code: str | None = None) -> str:
+    return db.get_lang(uid) or norm(tg_code)
+
+
 def is_owner(uid: int) -> bool:
     return uid in cfg.OWNER_IDS or uid in db.owner_ids()
 
 
 def is_admin(uid: int) -> bool:
     return is_owner(uid) or uid in cfg.ADMIN_IDS or uid in db.admin_ids()
-
-
-BOT_USERNAME = ""  # ishga tushganda aniqlanadi
 
 
 def new_invite_link(owner_id: int) -> str:
@@ -124,12 +103,26 @@ def try_owner_login(user_id: int, name: str, key: str) -> tuple[bool, str]:
     return False, "Asosiy admin allaqachon bor. Yangi adminni u taklif havolasi orqali qo'shadi"
 
 
-def money(x: int) -> str:
-    return f"{int(x):,}".replace(",", " ") + " so'm"
+def money(x: int, lang: str = "uz") -> str:
+    cur = {"uz": "so'm", "ru": "сум", "en": "UZS"}[lang]
+    return f"{int(x):,}".replace(",", " ") + " " + cur
 
 
-def nice_date(d: datetime) -> str:
-    return f"{d.day}-{MONTHS[d.month - 1]}, {WEEKDAYS[d.weekday()].lower()}"
+def nice_date(d: datetime, lang: str = "uz") -> str:
+    if lang == "en":
+        return f"{WEEKDAYS['en'][d.weekday()]}, {d.day} {MONTHS['en'][d.month - 1]}"
+    sep = "-" if lang == "uz" else " "
+    return f"{d.day}{sep}{MONTHS[lang][d.month - 1]}, {WEEKDAYS[lang][d.weekday()]}"
+
+
+def rname(key: str, lang: str = "uz") -> str:
+    n = cfg.ROOMS.get(key, {}).get("name", key)
+    return n.get(lang, n["uz"]) if isinstance(n, dict) else n
+
+
+def rdesc(key: str, lang: str = "uz") -> str:
+    d = cfg.ROOMS[key]["desc"]
+    return d.get(lang, d["uz"]) if isinstance(d, dict) else d
 
 
 def hm(s: str) -> int:
@@ -157,15 +150,12 @@ def is_mixed(room: str) -> bool:
     return "all" in cfg.ROOMS[room]["schedule"]
 
 
-def schedule_text(room: str, gender: str | None = None) -> str:
+def schedule_text(room: str, lang: str = "uz") -> str:
     sched = cfg.ROOMS[room]["schedule"]
     if "all" in sched:
         a, b = sched["all"]
-        return f"Erkak-ayol farqi yo'q · {a} – {b}"
-    if gender:
-        a, b = sched[gender]
-        return f"{cfg.GENDERS[gender]} vaqti · {a} – {b}"
-    return " · ".join(f"{cfg.GENDERS[g]} {a} – {b}" for g, (a, b) in sched.items())
+        return f"{t(lang, 'sched_mixed')} · {a} – {b}"
+    return " · ".join(f"{t(lang, 'sched_gender', g=GENDERS[lang][g])} {a} – {b}" for g, (a, b) in sched.items())
 
 
 def day_slots(room: str, gender: str | None, day: datetime) -> list[tuple[int, list[int]]]:
@@ -191,86 +181,116 @@ def day_slots(room: str, gender: str | None, day: datetime) -> list[tuple[int, l
     return out
 
 
+def extra_people(room_key: str, people: int) -> int:
+    r = cfg.ROOMS[room_key]
+    return max(0, people - r["included_people"]) if r["pricing"] == "flat" and r.get("included_people") else 0
+
+
 def price_for(room_key: str, hours: int, people: int, discount: int = 0) -> tuple[int, int]:
-    """(chegirmasiz narx, yakuniy narx)"""
+    """(chegirmasiz narx, yakuniy narx).
+    per_person: 2 soat narxi × kishi (1 soat — yarmi).
+    flat: butun zal; included_people kishidan oshgan har biri uchun +extra_person so'm.
+    """
     r = cfg.ROOMS[room_key]
     base = r["price_2h"] * hours // 2
     if r["pricing"] == "per_person":
         base *= people
+    else:
+        base += extra_people(room_key, people) * r.get("extra_person", 0)
     return base, base * (100 - discount) // 100
 
 
-def price_line(r: dict) -> str:
-    who = "1 kishi uchun" if r["pricing"] == "per_person" else "butun zal uchun"
-    return f"2 soat — <b>{money(r['price_2h'])}</b> · 1 soat — <b>{money(r['price_2h'] // 2)}</b> ({who})"
+def price_line(key: str, lang: str = "uz") -> str:
+    r = cfg.ROOMS[key]
+    who = t(lang, "per_person") if r["pricing"] == "per_person" else t(lang, "whole_hall")
+    s = (f"{t(lang, 'hours_n', n=2)} — <b>{money(r['price_2h'], lang)}</b> · "
+         f"{t(lang, 'hours_n', n=1)} — <b>{money(r['price_2h'] // 2, lang)}</b> ({who})")
+    if r["pricing"] == "flat" and r.get("included_people"):
+        s += "\n" + t(lang, "extra_note", n=r["included_people"], price=money(r["extra_person"], lang))
+    return s
 
 
-def breakdown(room_key: str, hours: int, people: int, discount: int) -> str:
+def breakdown(room_key: str, hours: int, people: int, discount: int, lang: str = "uz") -> str:
     r = cfg.ROOMS[room_key]
     unit = r["price_2h"] * hours // 2
     base, final = price_for(room_key, hours, people, discount)
-    s = (f"{money(unit)} × {people} kishi = {money(base)}" if r["pricing"] == "per_person"
-         else f"{hours} soat, butun zal = {money(base)}")
+    if r["pricing"] == "per_person":
+        s = f"{money(unit, lang)} × {t(lang, 'people_n', n=people)} = {money(base, lang)}"
+    else:
+        s = f"{t(lang, 'hours_n', n=hours)}, {t(lang, 'whole_hall')} = {money(unit, lang)}"
+        ex = extra_people(room_key, people)
+        if ex:
+            s += f"\n+ {t(lang, 'people_n', n=ex)} × {money(r['extra_person'], lang)} = {money(ex * r['extra_person'], lang)}"
     if discount:
-        s += f"\nInstagram −{discount}%: −{money(base - final)}"
-    return s + f"\n<b>Jami: {money(final)}</b>"
+        s += f"\nInstagram −{discount}%: −{money(base - final, lang)}"
+    return s + f"\n<b>{t(lang, 'l_total')}: {money(final, lang)}</b>"
 
 
-def main_menu() -> ReplyKeyboardMarkup:
-    book = (KeyboardButton(text=BTN_BOOK, web_app=WebAppInfo(url=WEBAPP_URL)) if WEBAPP_URL
-            else KeyboardButton(text=BTN_BOOK))
+def app_url(lang: str, admin: bool = False) -> str:
+    return f"{WEBAPP_URL}/?lang={lang}" + ("#admin" if admin else "")
+
+
+def main_menu(lang: str) -> ReplyKeyboardMarkup:
+    book = (KeyboardButton(text=t(lang, "btn_book"), web_app=WebAppInfo(url=app_url(lang))) if WEBAPP_URL
+            else KeyboardButton(text=t(lang, "btn_book")))
     return ReplyKeyboardMarkup(
-        keyboard=[[book], [KeyboardButton(text=BTN_PRICES), KeyboardButton(text=BTN_MY)],
-                  [KeyboardButton(text=BTN_CONTACT)]],
-        resize_keyboard=True, input_field_placeholder="Bravo — sauna va basseyn",
-    )
+        keyboard=[[book], [KeyboardButton(text=t(lang, "btn_prices")), KeyboardButton(text=t(lang, "btn_my"))],
+                  [KeyboardButton(text=t(lang, "btn_contact")), KeyboardButton(text=t(lang, "btn_lang"))]],
+        resize_keyboard=True, input_field_placeholder=t(lang, "placeholder"))
 
 
-def ikb(rows) -> InlineKeyboardMarkup:
+def ikb(rows, lang: str = "uz") -> InlineKeyboardMarkup:
     out = []
     for row in rows:
         btns = []
-        for t, d in row:
+        for text, d in row:
             if d.startswith("http"):
-                btns.append(InlineKeyboardButton(text=t, url=d))
+                btns.append(InlineKeyboardButton(text=text, url=d))
             elif d == "go_book" and WEBAPP_URL:
-                btns.append(InlineKeyboardButton(text=t, web_app=WebAppInfo(url=WEBAPP_URL)))
+                btns.append(InlineKeyboardButton(text=text, web_app=WebAppInfo(url=app_url(lang))))
             elif d == "go_admin" and WEBAPP_URL:
-                btns.append(InlineKeyboardButton(text=t, web_app=WebAppInfo(url=WEBAPP_URL + "#admin")))
-            elif d == "go_admin":
+                btns.append(InlineKeyboardButton(text=text, web_app=WebAppInfo(url=app_url("uz", admin=True))))
+            elif d in ("go_admin", "go_book"):
                 continue
             else:
-                btns.append(InlineKeyboardButton(text=t, callback_data=d))
+                btns.append(InlineKeyboardButton(text=text, callback_data=d))
         if btns:
             out.append(btns)
     return InlineKeyboardMarkup(inline_keyboard=out)
 
 
-def chunk(items, n):
-    return [items[i:i + n] for i in range(0, len(items), n)]
+def hours_of(b) -> int:
+    return round((datetime.fromisoformat(b["end"]) - datetime.fromisoformat(b["start"])).total_seconds() / 3600)
 
 
-CANCEL = [("Bekor qilish", "cancel")]
-
-
-def card(b, for_admin=True) -> str:
+def card(b, lang: str = "uz", for_admin: bool = False) -> str:
+    """Bron kartochkasi. for_admin=True — o'zbekcha, mijoz ma'lumotlari va Instagram holati bilan."""
+    if for_admin:
+        lang = "uz"
     start, end = datetime.fromisoformat(b["start"]), datetime.fromisoformat(b["end"])
-    r = cfg.ROOMS.get(b["room"], {"name": b["room"]})
-    hours = round((end - start).total_seconds() / 3600, 1)
-    hours = int(hours) if hours == int(hours) else hours
-    lines = [f"<b>{r['name']}</b>", LINE, f"Sana: {nice_date(start)}",
-             f"Vaqt: {start:%H:%M} – {end:%H:%M} ({hours} soat)", f"Mehmonlar: {b['people']} kishi"]
+    lines = [f"<b>{rname(b['room'], lang)}</b>", LINE,
+             f"{t(lang, 'l_date')}: {nice_date(start, lang)}",
+             f"{t(lang, 'l_time')}: {start:%H:%M} – {end:%H:%M} ({t(lang, 'hours_n', n=hours_of(b))})",
+             f"{t(lang, 'l_guests')}: {t(lang, 'people_n', n=b['people'])}"]
     if b["gender"] and b["room"] in cfg.ROOMS and not is_mixed(b["room"]):
-        lines.append(f"Seans: {cfg.GENDERS.get(b['gender'], b['gender'])} vaqti")
+        lines.append(f"{t(lang, 'l_session')}: {GENDERS[lang].get(b['gender'], b['gender'])}")
     if b["discount"]:
-        lines.append(f"Instagram chegirmasi: −{b['discount']}%")
-    lines.append(f"Narx: <b>{money(b['price'])}</b>")
+        pend = f" ({t(lang, 'insta_pending')})" if b["insta_status"] == "claimed" else ""
+        lines.append(f"{t(lang, 'l_insta')}: −{b['discount']}%{pend}")
+    lines.append(f"{t(lang, 'l_price')}: <b>{money(b['price'], lang)}</b>")
     if for_admin:
         user = f" · @{b['username']}" if b["username"] else ""
-        lines += [LINE, f"Mijoz: {escape(b['name'])}{user}", f"Telefon: <code>{escape(b['phone'])}</code>"]
+        lines += [LINE, f"Mijoz: {escape(b['name'])}{user}", f"Telefon: <code>{escape(b['phone'])}</code>",
+                  f"Til: {b['lang'] or '—'}"]
         if b["instagram"]:
-            lines.append(f"Instagram: {escape(b['instagram'])} <i>(obunani tekshiring)</i>")
+            st = {"claimed": "⏳ obunani tekshiring", "verified": "✅ obuna tasdiqlangan",
+                  "rejected": "❌ obuna yo'q — chegirma olib tashlangan"}.get(b["insta_status"], "")
+            lines.append(f"Instagram: {escape(b['instagram'])} — {st}")
     return "\n".join(lines)
+
+
+def status_text(status: str, lang: str) -> str:
+    return t(lang, f"st_{status}") if status in ("pending", "confirmed", "rejected", "cancelled") else status
 
 
 def room_photos(key: str) -> list[Path]:
@@ -280,37 +300,56 @@ def room_photos(key: str) -> list[Path]:
     return sorted(p for p in folder.iterdir() if p.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"))[:10]
 
 
-def map_buttons() -> list:
+def map_buttons(lang: str = "uz") -> list:
     if not cfg.LOCATION:
         return []
     lat, lon = cfg.LOCATION
-    return [[("Xaritada ochish", f"https://yandex.uz/maps/?pt={lon},{lat}&z=17&l=map")],
-            [("Taksi chaqirish", f"https://3.redirect.appmetrica.yandex.com/route?end-lat={lat}&end-lon={lon}"
-                                 "&appmetrica_tracking_id=1178268795219780156")]]
+    return [[(t(lang, "map"), f"https://yandex.uz/maps/?pt={lon},{lat}&z=17&l=map")],
+            [(t(lang, "taxi"), f"https://3.redirect.appmetrica.yandex.com/route?end-lat={lat}&end-lon={lon}"
+                               "&appmetrica_tracking_id=1178268795219780156")]]
 
 
-# ═════════════ bron yaratish va admin qarori (chat va Mini App uchun umumiy) ═════════════
+def admin_markup(b) -> InlineKeyboardMarkup:
+    rows = []
+    if b["status"] == "pending":
+        rows.append([("✅ Tasdiqlash", f"adm:ok:{b['id']}"), ("❌ Rad etish", f"adm:no:{b['id']}")])
+    if b["instagram"] and b["insta_status"] == "claimed":
+        handle = b["instagram"].lstrip("@")
+        rows.append([("📸 Profilini ochish", f"https://www.instagram.com/{handle}/")])
+        rows.append([("📸 Obuna bor", f"ig:ok:{b['id']}"), ("📸 Obuna yo'q", f"ig:no:{b['id']}")])
+    elif b["instagram"] and b["insta_status"] == "verified" and b["status"] in db.ACTIVE:
+        rows.append([("📸 Obunadan chiqib ketgan", f"ig:no:{b['id']}")])
+    rows.append([("Barcha bronlar", "go_admin")])
+    return ikb(rows)
+
+
+# ═════════════ bron yaratish, admin qarori, Instagram tekshiruvi ═════════════
 
 async def create_booking(bot: Bot, *, user_id, username, name, phone, room, gender, start: datetime,
-                         hours: int, people: int, instagram: str | None):
-    """Bron yaratadi (vaqt band bo'lsa None), adminlarga va mijozga xabar yuboradi."""
-    disc = cfg.INSTAGRAM_DISCOUNT if instagram else 0
+                         hours: int, people: int, instagram: str | None, insta_status: str | None, lang: str):
+    """Bron yaratadi (vaqt band bo'lsa None) va adminlarga xabar yuboradi."""
+    disc = cfg.INSTAGRAM_DISCOUNT if instagram and insta_status in ("claimed", "verified") else 0
     _, final = price_for(room, hours, people, disc)
     end = start + timedelta(hours=hours)
     bid = db.add_if_free(
         user_id=user_id, username=username, name=name, phone=phone, room=room, gender=gender,
         start=start.isoformat(timespec="minutes"), end=end.isoformat(timespec="minutes"), people=people,
         price=final, created=now().isoformat(timespec="minutes"), instagram=instagram, discount=disc,
+        insta_status=insta_status if instagram else None, lang=lang,
     )
     if not bid:
         return None
     b = db.get(bid)
-    await notify_admins(
-        bot, f"🔔 <b>YANGI BRON №{bid}</b>\n\n{card(b)}\n{LINE}\n{breakdown(room, hours, people, disc)}",
-        ikb([[("✅ Tasdiqlash", f"adm:ok:{bid}"), ("❌ Rad etish", f"adm:no:{bid}")],
-             [("Barcha bronlar", "go_admin")]]),
-    )
+    await notify_admins(bot, f"🔔 <b>YANGI BRON №{bid}</b>\n\n{card(b, for_admin=True)}\n{LINE}\n"
+                             f"{breakdown(room, hours, people, disc)}", admin_markup(b))
     return b
+
+
+async def tell_user(bot: Bot, b, text: str, markup=None):
+    try:
+        await bot.send_message(b["user_id"], text, reply_markup=markup)
+    except Exception:
+        logging.exception("Mijozga xabar yuborib bo'lmadi")
 
 
 async def apply_decision(bot: Bot, bid: int, status: str, who: str):
@@ -321,14 +360,32 @@ async def apply_decision(bot: Bot, bid: int, status: str, who: str):
     if status == "confirmed" and datetime.fromisoformat(b["start"]) - now() <= timedelta(hours=cfg.REMIND_BEFORE_HOURS):
         db.set_field(bid, "reminded", 1)  # tasdiq xabarining o'zi eslatma bo'ladi
     b = db.get(bid)
-    msg = ("✅ <b>Broningiz tasdiqlandi.</b> Sizni kutamiz.\n\n" if status == "confirmed"
-           else f"Afsuski, bu vaqtga bronni tasdiqlay olmadik.\nBatafsil: {cfg.PHONE}\n\n")
-    try:
-        await bot.send_message(b["user_id"], msg + card(b, for_admin=False))
-    except Exception:
-        logging.exception("Mijozga xabar yuborib bo'lmadi")
+    lang = b["lang"] or DEFAULT
+    msg = t(lang, "confirmed_msg") if status == "confirmed" else t(lang, "rejected_msg", phone=cfg.PHONE)
+    await tell_user(bot, b, msg + "\n\n" + card(b, lang))
     logging.info("Bron №%s → %s (%s)", bid, status, who)
     return b
+
+
+async def apply_insta(bot: Bot, bid: int, ok: bool):
+    """Admin Instagram obunasini tekshirdi. ok=False — chegirma olib tashlanadi, narx qayta hisoblanadi."""
+    b = db.get(bid)
+    # 'claimed' — birinchi tekshiruv; 'verified' + ok=False — mijoz keyin obunadan chiqib ketgan
+    if not b or not b["instagram"] or b["insta_status"] not in ("claimed", "verified") \
+            or (b["insta_status"] == "verified" and ok):
+        return None
+    handle = b["instagram"].lstrip("@").lower()
+    lang = b["lang"] or DEFAULT
+    if ok:
+        db.set_handle_status(handle, "verified", checked=now())
+        db.set_insta_result(bid, "verified")
+        await tell_user(bot, b, t(lang, "insta_ok", d=b["discount"]))
+    else:
+        db.set_handle_status(handle, "rejected", checked=now())
+        base, _ = price_for(b["room"], hours_of(b), b["people"], 0)
+        db.set_insta_result(bid, "rejected", price=base, discount=0)
+        await tell_user(bot, b, t(lang, "insta_no", price=money(base, lang)))
+    return db.get(bid)
 
 
 async def notify_admins(bot: Bot, text: str, markup=None):
@@ -344,11 +401,19 @@ async def notify_admins(bot: Bot, text: str, markup=None):
             logging.exception("Admin %s ga yuborib bo'lmadi", chat)
 
 
-# ═════════════ bosh menyu ═════════════
+# ═════════════ mijoz: menyu va til ═════════════
 
-WELCOME = ("<b>Bravo — sauna va basseyn</b>\n\n"
-           "Issiq sauna, salqin basseyn va sokinlik.\n"
-           "Joyni bir daqiqada band qiling.")
+def lang_keyboard() -> InlineKeyboardMarkup:
+    return ikb([[(LANG_BUTTONS[l], f"lang:{l}")] for l in LANGS])
+
+
+async def send_welcome(m: Message, lang: str):
+    own = ASSETS / "welcome_photo.jpg"
+    photo = FSInputFile(own) if own.exists() else cfg.WELCOME_PHOTO_URL
+    try:
+        await m.answer_photo(photo, caption=t(lang, "welcome"), reply_markup=main_menu(lang))
+    except Exception:
+        await m.answer(t(lang, "welcome"), reply_markup=main_menu(lang))
 
 
 @router.message(CommandStart(deep_link=True, magic=F.args.startswith("adm_")))
@@ -375,61 +440,91 @@ async def start_invite(m: Message, command: CommandObject, bot: Bot):
 @router.message(CommandStart())
 async def start(m: Message, state: FSMContext):
     await state.clear()
-    own = ASSETS / "welcome_photo.jpg"
-    photo = FSInputFile(own) if own.exists() else cfg.WELCOME_PHOTO_URL
-    try:
-        await m.answer_photo(photo, caption=WELCOME, reply_markup=main_menu())
-    except Exception:
-        await m.answer(WELCOME, reply_markup=main_menu())
+    lang = db.get_lang(m.from_user.id)
+    if not lang:
+        await m.answer("Tilni tanlang · Выберите язык · Choose language", reply_markup=lang_keyboard())
+        return
+    await send_welcome(m, lang)
+
+
+@router.message(Command("til", "lang", "language", "язык"))
+@router.message(F.text.in_(all_texts("btn_lang")))
+async def change_lang(m: Message):
+    await m.answer("Tilni tanlang · Выберите язык · Choose language", reply_markup=lang_keyboard())
+
+
+@router.callback_query(F.data.startswith("lang:"))
+async def pick_lang(c: CallbackQuery):
+    lang = norm(c.data.split(":")[1])
+    db.set_lang(c.from_user.id, lang)
+    await c.message.edit_text(LANG_BUTTONS[lang] + " ✓")
+    await send_welcome(c.message, lang)
+    await c.answer()
 
 
 @router.message(Command("id"))
 async def show_id(m: Message):
-    await m.answer(f"Chat ID: <code>{m.chat.id}</code>\nSizning ID: <code>{m.from_user.id}</code>")
+    await m.answer(f"Chat ID: <code>{m.chat.id}</code>\nID: <code>{m.from_user.id}</code>")
 
 
-@router.message(F.text == BTN_PRICES)
+@router.message(F.text.in_(all_texts("btn_prices")))
 async def prices(m: Message):
-    parts = ["<b>Narxlar va vaqtlar</b>\n"]
-    for k, r in cfg.ROOMS.items():
-        parts.append(f"<b>{r['name']}</b>\n<i>{r['desc']}</i>\n{price_line(r)}\n{schedule_text(k)}\n")
-    parts.append(f"Instagram sahifamizga obuna bo'lsangiz — <b>{cfg.INSTAGRAM_DISCOUNT}% chegirma</b>")
-    await m.answer("\n".join(parts), reply_markup=ikb([[("Joy band qilish", "go_book")],
-                                                        [("Instagram", cfg.INSTAGRAM_URL)]]))
+    lang = user_lang(m.from_user.id, m.from_user.language_code)
+    parts = [f"<b>{t(lang, 'prices_title')}</b>\n"]
+    for k in cfg.ROOMS:
+        parts.append(f"<b>{rname(k, lang)}</b>\n<i>{rdesc(k, lang)}</i>\n{price_line(k, lang)}\n{schedule_text(k, lang)}\n")
+    parts.append(f"<b>{t(lang, 'included')}</b>\n" + "\n".join(f"{x['icon']} {x.get(lang, x['uz'])}" for x in cfg.INCLUDED) + "\n")
+    parts.append(t(lang, "insta_offer", d=cfg.INSTAGRAM_DISCOUNT))
+    await m.answer("\n".join(parts), reply_markup=ikb([[(t(lang, "btn_book"), "go_book")],
+                                                        [("Instagram", cfg.INSTAGRAM_URL)]], lang))
 
 
-@router.message(F.text == BTN_CONTACT)
+@router.message(F.text.in_(all_texts("btn_contact")))
 async def contact(m: Message):
+    lang = user_lang(m.from_user.id, m.from_user.language_code)
     if cfg.LOCATION:
         await m.answer_venue(latitude=cfg.LOCATION[0], longitude=cfg.LOCATION[1],
                              title=cfg.SAUNA_NAME, address=cfg.ADDRESS)
-    hours = "\n".join(f"{r['name']}: {schedule_text(k)}" for k, r in cfg.ROOMS.items())
+    hours = "\n".join(f"{rname(k, lang)}: {schedule_text(k, lang)}" for k in cfg.ROOMS)
     await m.answer(f"<b>{cfg.SAUNA_NAME}</b>\n{LINE}\n{cfg.ADDRESS}\n{cfg.PHONE}\n\n{hours}",
-                   reply_markup=ikb(map_buttons() + [[("Instagram", cfg.INSTAGRAM_URL)]]))
+                   reply_markup=ikb(map_buttons(lang) + [[("Instagram", cfg.INSTAGRAM_URL)]], lang))
 
 
-@router.message(F.text == BTN_MY)
+@router.message(F.text.in_(all_texts("btn_my")))
 async def my_bookings(m: Message):
+    lang = user_lang(m.from_user.id, m.from_user.language_code)
     rows = db.user_bookings(m.from_user.id, now())
     if not rows:
-        await m.answer("Hozircha faol broningiz yo'q.", reply_markup=ikb([[("Joy band qilish", "go_book")]]))
+        await m.answer(t(lang, "no_bookings"), reply_markup=ikb([[(t(lang, "btn_book"), "go_book")]], lang))
         return
     for b in rows:
-        await m.answer(f"{card(b, for_admin=False)}\n{LINE}\n{db.STATUS_UZ.get(b['status'], b['status'])}",
-                       reply_markup=ikb([[("Bronni bekor qilish", f"ucancel:{b['id']}")]]))
+        await m.answer(f"{card(b, lang)}\n{LINE}\n{status_text(b['status'], lang)}",
+                       reply_markup=ikb([[(t(lang, "cancel_booking"), f"ucancel:{b['id']}")]]))
+
+
+@router.message(F.text.in_(all_texts("btn_book")))
+@router.message(Command("bron"))
+async def book_fallback(m: Message):
+    """Bron sahifasi ochilmaganda (masalan, server manzili hali yo'q)."""
+    lang = user_lang(m.from_user.id, m.from_user.language_code)
+    if WEBAPP_URL:
+        await m.answer(t(lang, "btn_book"), reply_markup=ikb([[(t(lang, "btn_book"), "go_book")]], lang))
+    else:
+        await m.answer(t(lang, "webapp_off", phone=cfg.PHONE))
 
 
 @router.callback_query(F.data.startswith("ucancel:"))
 async def user_cancel(c: CallbackQuery, bot: Bot):
+    lang = user_lang(c.from_user.id, c.from_user.language_code)
     b = db.get(int(c.data.split(":")[1]))
     if not b or b["user_id"] != c.from_user.id or b["status"] not in db.ACTIVE:
-        await c.answer("Bu bronni bekor qilib bo'lmaydi", show_alert=True)
+        await c.answer(t(lang, "cannot_cancel"), show_alert=True)
         return
     db.set_status(b["id"], "cancelled")
     b = db.get(b["id"])
-    await c.message.edit_text(f"{card(b, for_admin=False)}\n{LINE}\nBekor qilindi")
-    await notify_admins(bot, f"🚫 <b>Mijoz bronni bekor qildi №{b['id']}</b>\n\n{card(b)}")
-    await c.answer("Bron bekor qilindi")
+    await c.message.edit_text(f"{card(b, lang)}\n{LINE}\n{t(lang, 'cancelled')}")
+    await notify_admins(bot, f"🚫 <b>Mijoz bronni bekor qildi №{b['id']}</b>\n\n{card(b, for_admin=True)}")
+    await c.answer(t(lang, "cancelled"))
 
 
 @router.callback_query(F.data.startswith("photos:"))
@@ -439,212 +534,11 @@ async def show_photos(c: CallbackQuery, bot: Bot):
     files = room_photos(k)
     if files:
         media = [InputMediaPhoto(media=FSInputFile(p)) for p in files]
-        media[0].caption = f"<b>{cfg.ROOMS[k]['name']}</b>"
+        media[0].caption = f"<b>{rname(k, user_lang(c.from_user.id))}</b>"
         await bot.send_media_group(c.message.chat.id, media)
 
 
-# ═════════════ chat orqali bron (Mini App ochilmasa zaxira yo'l) ═════════════
-
-def step(n: int, title: str) -> str:
-    return f"<i>{n}/{STEPS}</i>\n<b>{title}</b>"
-
-
-@router.callback_query(F.data == "cancel")
-async def cancel_flow(c: CallbackQuery, state: FSMContext):
-    await state.clear()
-    await c.message.edit_text("Bron bekor qilindi.")
-    await c.answer()
-
-
-@router.message(F.text == BTN_BOOK)
-@router.message(Command("bron"))
-async def book_start(m: Message, state: FSMContext):
-    await ask_gender(m, state)
-
-
-@router.callback_query(F.data == "go_book")
-async def book_start_cb(c: CallbackQuery, state: FSMContext):
-    await ask_gender(c.message, state)
-    await c.answer()
-
-
-async def ask_gender(msg: Message, state: FSMContext):
-    await state.clear()
-    await state.set_state(Booking.gender)
-    await msg.answer(step(1, "Kim uchun band qilasiz?") +
-                     "\n\nOddiy saunada erkaklar va ayollar vaqti alohida.",
-                     reply_markup=ikb([[(v, f"g:{k}") for k, v in cfg.GENDERS.items()], CANCEL]))
-
-
-@router.callback_query(Booking.gender, F.data.startswith("g:"))
-async def pick_gender(c: CallbackQuery, state: FSMContext):
-    g = c.data.split(":")[1]
-    await state.update_data(gender=g)
-    await state.set_state(Booking.room)
-    text = step(2, "Qaysi joy?") + "\n"
-    rows = []
-    for k, r in cfg.ROOMS.items():
-        text += f"\n<b>{r['name']}</b>\n{price_line(r)}\n<i>{schedule_text(k, g)}</i>\n"
-        row = [(r["name"], f"room:{k}")]
-        if room_photos(k):
-            row.append(("Suratlar", f"photos:{k}"))
-        rows.append(row)
-    await c.message.edit_text(text, reply_markup=ikb(rows + [CANCEL]))
-    await c.answer()
-
-
-@router.callback_query(Booking.room, F.data.startswith("room:"))
-async def pick_room(c: CallbackQuery, state: FSMContext):
-    room = c.data.split(":")[1]
-    await state.update_data(room=room)
-    t = today0()
-    days = []
-    for i in range(cfg.DAYS_AHEAD):
-        d = t + timedelta(days=i)
-        days.append(("Bugun" if i == 0 else "Ertaga" if i == 1 else f"{WD_SHORT[d.weekday()]}, {d.day}",
-                     f"day:{d:%Y-%m-%d}"))
-    await state.set_state(Booking.day)
-    data = await state.get_data()
-    await c.message.edit_text(step(3, "Qaysi kuni?") + f"\n\n{cfg.ROOMS[room]['name']}\n<i>{schedule_text(room, data['gender'])}</i>",
-                              reply_markup=ikb(chunk(days, 3) + [CANCEL]))
-    await c.answer()
-
-
-@router.callback_query(Booking.day, F.data.startswith("day:"))
-async def pick_day(c: CallbackQuery, state: FSMContext):
-    day = datetime.strptime(c.data.split(":")[1], "%Y-%m-%d")
-    data = await state.get_data()
-    slots = day_slots(data["room"], data["gender"], day)
-    if not slots:
-        await c.answer("Bu kunda bo'sh vaqt yo'q. Boshqa kunni tanlang", show_alert=True)
-        return
-    await state.update_data(day=day.isoformat())
-    await state.set_state(Booking.time)
-    btns = [(fmt_min(s), f"t:{s}") for s, _ in slots]
-    await c.message.edit_text(step(4, "Soat nechada?") + f"\n\n{nice_date(day)}\n<i>Faqat bo'sh vaqtlar ko'rsatilgan</i>",
-                              reply_markup=ikb(chunk(btns, 4) + [CANCEL]))
-    await c.answer()
-
-
-@router.callback_query(Booking.time, F.data.startswith("t:"))
-async def pick_time(c: CallbackQuery, state: FSMContext):
-    s = int(c.data.split(":")[1])
-    data = await state.get_data()
-    day = datetime.fromisoformat(data["day"])
-    durs = dict(day_slots(data["room"], data["gender"], day)).get(s)
-    if not durs:
-        await c.answer("Bu vaqt hozirgina band bo'ldi, boshqasini tanlang", show_alert=True)
-        return
-    await state.update_data(start_min=s)
-    r = cfg.ROOMS[data["room"]]
-    who = "1 kishi" if r["pricing"] == "per_person" else "butun zal"
-    await state.set_state(Booking.duration)
-    await c.message.edit_text(step(5, "Qancha vaqt?") + f"\n\n{fmt_min(s)} dan",
-                              reply_markup=ikb([[(f"{d} soat · {money(r['price_2h'] * d // 2)} ({who})", f"dur:{d}")]
-                                                for d in durs] + [CANCEL]))
-    await c.answer()
-
-
-@router.callback_query(Booking.duration, F.data.startswith("dur:"))
-async def pick_duration(c: CallbackQuery, state: FSMContext):
-    hours = int(c.data.split(":")[1])
-    await state.update_data(duration=hours)
-    data = await state.get_data()
-    r = cfg.ROOMS[data["room"]]
-    await state.set_state(Booking.people)
-    if r["pricing"] == "per_person":
-        btns = [(f"{n} kishi · {money(price_for(data['room'], hours, n)[1])}", f"ppl:{n}") for n in range(1, r["capacity"] + 1)]
-        kb = chunk(btns, 2)
-    else:
-        kb = chunk([(str(n), f"ppl:{n}") for n in range(1, r["capacity"] + 1)], 5)
-    await c.message.edit_text(step(6, "Necha kishi?"), reply_markup=ikb(kb + [CANCEL]))
-    await c.answer()
-
-
-@router.callback_query(Booking.people, F.data.startswith("ppl:"))
-async def pick_people(c: CallbackQuery, state: FSMContext):
-    await state.update_data(people=int(c.data.split(":")[1]))
-    await state.set_state(Booking.insta)
-    await c.message.edit_text(
-        step(7, f"Instagram chegirmasi −{cfg.INSTAGRAM_DISCOUNT}%") +
-        "\n\nSahifamizga obuna bo'lsangiz, butun bronga chegirma beramiz.",
-        reply_markup=ikb([[("Sahifani ochish", cfg.INSTAGRAM_URL)], [("Obuna bo'ldim", "insta:yes")],
-                          [("Chegirmasiz davom etish", "insta:no")]]))
-    await c.answer()
-
-
-@router.callback_query(Booking.insta, F.data.startswith("insta:"))
-async def pick_insta(c: CallbackQuery, state: FSMContext):
-    if c.data == "insta:yes":
-        await state.set_state(Booking.insta_name)
-        await c.message.edit_text("Instagram username'ingizni yozing (masalan: @aziza_007).\n"
-                                  "Kelganingizda administrator obunani tekshiradi.")
-    else:
-        await state.update_data(instagram=None)
-        await state.set_state(Booking.name)
-        await c.message.edit_text(step(8, "Ismingiz?"))
-    await c.answer()
-
-
-@router.message(Booking.insta_name, F.text)
-async def get_insta(m: Message, state: FSMContext):
-    h = m.text.strip().split()[0][:40]
-    await state.update_data(instagram=h if h.startswith("@") else "@" + h)
-    await state.set_state(Booking.name)
-    await m.answer(step(8, "Ismingiz?"))
-
-
-@router.message(Booking.name, F.text)
-async def get_name(m: Message, state: FSMContext):
-    await state.update_data(name=m.text.strip()[:60])
-    await state.set_state(Booking.phone)
-    await m.answer("Telefon raqamingiz? Tugmani bosing yoki yozing: +998 90 123 45 67",
-                   reply_markup=ReplyKeyboardMarkup(
-                       keyboard=[[KeyboardButton(text="Raqamimni yuborish", request_contact=True)]],
-                       resize_keyboard=True, one_time_keyboard=True))
-
-
-@router.message(Booking.phone, F.contact | F.text)
-async def get_phone(m: Message, state: FSMContext):
-    digits = "".join(ch for ch in (m.contact.phone_number if m.contact else m.text) if ch.isdigit())
-    if len(digits) == 9:
-        digits = "998" + digits
-    if len(digits) < 12:
-        await m.answer("Raqam to'liq emas. Masalan: +998 90 123 45 67")
-        return
-    await state.update_data(phone="+" + digits)
-    d = await state.get_data()
-    start = datetime.fromisoformat(d["day"]) + timedelta(minutes=d["start_min"])
-    end = start + timedelta(hours=d["duration"])
-    disc = cfg.INSTAGRAM_DISCOUNT if d.get("instagram") else 0
-    r = cfg.ROOMS[d["room"]]
-    await state.set_state(Booking.confirm)
-    await m.answer("Tekshiring:", reply_markup=ReplyKeyboardRemove())
-    await m.answer(
-        f"<b>{r['name']}</b>\n{LINE}\nSana: {nice_date(start)}\nVaqt: {start:%H:%M} – {end:%H:%M}\n"
-        f"Mehmonlar: {d['people']} kishi\n" + ("" if is_mixed(d["room"]) else f"Seans: {cfg.GENDERS[d['gender']]} vaqti\n")
-        + f"{LINE}\n{breakdown(d['room'], d['duration'], d['people'], disc)}\n{LINE}\n{escape(d['name'])} · {d['phone']}",
-        reply_markup=ikb([[("Tasdiqlayman", "confirm")], CANCEL]))
-
-
-@router.callback_query(Booking.confirm, F.data == "confirm")
-async def confirm(c: CallbackQuery, state: FSMContext, bot: Bot):
-    d = await state.get_data()
-    await state.clear()
-    start = datetime.fromisoformat(d["day"]) + timedelta(minutes=d["start_min"])
-    b = await create_booking(bot, user_id=c.from_user.id, username=c.from_user.username, name=d["name"],
-                             phone=d["phone"], room=d["room"], gender=d["gender"], start=start,
-                             hours=d["duration"], people=d["people"], instagram=d.get("instagram"))
-    if not b:
-        await c.message.edit_text("Afsuski, bu vaqtni hozirgina boshqa mehmon band qildi. Boshqa vaqtni tanlang.")
-    else:
-        await c.message.edit_text(f"<b>Rahmat, {escape(d['name'])}!</b>\nBron №{b['id']} qabul qilindi. "
-                                  f"Administrator tasdiqlagach xabar beramiz.\n\n{card(b, for_admin=False)}")
-    await c.message.answer("Menyu", reply_markup=main_menu())
-    await c.answer()
-
-
-# ═════════════ adminlar ═════════════
+# ═════════════ adminlar (o'zbekcha) ═════════════
 
 @router.message(Command("admin"))
 async def cmd_admin(m: Message, command: CommandObject):
@@ -751,11 +645,28 @@ async def admin_decide(c: CallbackQuery, bot: Bot):
     b = await apply_decision(bot, int(bid), status, c.from_user.full_name)
     if not b:
         await c.answer("Bu bron allaqachon ko'rib chiqilgan", show_alert=True)
-        await c.message.edit_reply_markup(reply_markup=ikb([[("Barcha bronlar", "go_admin")]]))
+        b = db.get(int(bid))
+        if b:
+            await c.message.edit_reply_markup(reply_markup=admin_markup(b))
         return
-    await c.message.edit_text(f"{db.STATUS_UZ[status]} №{b['id']} · {escape(c.from_user.full_name)}\n\n{card(b)}",
-                              reply_markup=ikb([[("Barcha bronlar", "go_admin")]]))
+    await c.message.edit_text(f"{db.STATUS_UZ[status]} №{b['id']} · {escape(c.from_user.full_name)}\n\n"
+                              f"{card(b, for_admin=True)}", reply_markup=admin_markup(b))
     await c.answer("Saqlandi")
+
+
+@router.callback_query(F.data.startswith("ig:"))
+async def admin_insta(c: CallbackQuery, bot: Bot):
+    if not is_admin(c.from_user.id):
+        await c.answer("Faqat xodimlar uchun", show_alert=True)
+        return
+    _, action, bid = c.data.split(":")
+    b = await apply_insta(bot, int(bid), action == "ok")
+    if not b:
+        await c.answer("Instagram allaqachon tekshirilgan", show_alert=True)
+        return
+    await c.message.edit_text(f"📸 Instagram tekshirildi · {escape(c.from_user.full_name)}\n\n{card(b, for_admin=True)}",
+                              reply_markup=admin_markup(b))
+    await c.answer("Saqlandi, mijozga xabar yuborildi")
 
 
 async def send_list(m: Message, start: datetime, end: datetime, title: str):
@@ -768,7 +679,8 @@ async def send_list(m: Message, start: datetime, end: datetime, title: str):
     total = sum(b["price"] for b in rows if b["status"] == "confirmed")
     await m.answer(f"<b>{title}</b> — {len(rows)} ta bron\nTasdiqlanganlar: {money(total)}")
     for b in rows:
-        await m.answer(f"№{b['id']} · {db.STATUS_UZ.get(b['status'])}\n\n{card(b)}")
+        await m.answer(f"№{b['id']} · {db.STATUS_UZ.get(b['status'])}\n\n{card(b, for_admin=True)}",
+                       reply_markup=admin_markup(b))
 
 
 @router.message(Command("bugun"))
@@ -778,8 +690,8 @@ async def cmd_today(m: Message):
 
 @router.message(Command("ertaga"))
 async def cmd_tomorrow(m: Message):
-    t = today0() + timedelta(days=1)
-    await send_list(m, t, t + timedelta(days=1), "Ertangi bronlar")
+    d = today0() + timedelta(days=1)
+    await send_list(m, d, d + timedelta(days=1), "Ertangi bronlar")
 
 
 @router.message(Command("hafta"))
@@ -794,12 +706,12 @@ async def cmd_export(m: Message):
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=";")
     w.writerow(["№", "Holat", "Joy", "Seans", "Boshlanish", "Tugash", "Kishi", "Narx", "Chegirma %",
-                "Ism", "Telefon", "Instagram", "Telegram", "Baho", "Fikr", "Yaratilgan"])
+                "Ism", "Telefon", "Instagram", "Instagram holati", "Telegram", "Til", "Baho", "Fikr", "Yaratilgan"])
     for b in db.all_rows():
-        w.writerow([b["id"], db.STATUS_UZ.get(b["status"], b["status"]),
-                    cfg.ROOMS.get(b["room"], {}).get("name", b["room"]), cfg.GENDERS.get(b["gender"] or "", ""),
-                    b["start"], b["end"], b["people"], b["price"], b["discount"] or 0, b["name"], b["phone"],
-                    b["instagram"] or "", b["username"] or "", b["rating"] or "", b["feedback"] or "", b["created"]])
+        w.writerow([b["id"], db.STATUS_UZ.get(b["status"], b["status"]), rname(b["room"]),
+                    cfg.GENDERS.get(b["gender"] or "", ""), b["start"], b["end"], b["people"], b["price"],
+                    b["discount"] or 0, b["name"], b["phone"], b["instagram"] or "", b["insta_status"] or "",
+                    b["username"] or "", b["lang"] or "", b["rating"] or "", b["feedback"] or "", b["created"]])
     await m.answer_document(BufferedInputFile(buf.getvalue().encode("utf-8-sig"), filename=f"bronlar_{now():%Y%m%d}.csv"))
 
 
@@ -811,25 +723,17 @@ async def scheduler(bot: Bot):
         try:
             for b in db.due_reminders(now(), timedelta(hours=cfg.REMIND_BEFORE_HOURS)):
                 db.set_field(b["id"], "reminded", 1)
+                lang = b["lang"] or DEFAULT
                 start = datetime.fromisoformat(b["start"])
-                when = "Bugun" if start.date() == now().date() else "Ertaga"
-                try:
-                    await bot.send_message(
-                        b["user_id"],
-                        f"<b>{when} soat {start:%H:%M} da sizni kutamiz.</b>\n\n"
-                        f"{cfg.ROOMS.get(b['room'], {}).get('name', '')} · {b['people']} kishi\n"
-                        f"Kechikib qolsangiz, oldindan xabar bering: {cfg.PHONE}",
-                        reply_markup=ikb(map_buttons()) if cfg.LOCATION else None)
-                except Exception:
-                    logging.exception("Eslatma yuborilmadi")
+                when = t(lang, "today") if start.date() == now().date() else t(lang, "tomorrow")
+                await tell_user(bot, b, t(lang, "remind", when=when, time=f"{start:%H:%M}", room=rname(b["room"], lang),
+                                          people=t(lang, "people_n", n=b["people"]), phone=cfg.PHONE),
+                                ikb(map_buttons(lang)) if cfg.LOCATION else None)
             for b in db.due_reviews(now(), timedelta(hours=1)):
                 db.set_field(b["id"], "asked_review", 1)
-                try:
-                    await bot.send_message(
-                        b["user_id"], f"<b>{escape(b['name'])}, dam olish qanday o'tdi?</b>\nBahoyingizni tanlang:",
-                        reply_markup=ikb([[("⭐" * n, f"rate:{b['id']}:{n}")] for n in range(5, 0, -1)]))
-                except Exception:
-                    logging.exception("Baho so'rovi yuborilmadi")
+                lang = b["lang"] or DEFAULT
+                await tell_user(bot, b, t(lang, "review_q", name=escape(b["name"])),
+                                ikb([[("⭐" * n, f"rate:{b['id']}:{n}")] for n in range(5, 0, -1)]))
         except Exception:
             logging.exception("Scheduler xatosi")
         await asyncio.sleep(60)
@@ -843,16 +747,16 @@ async def rate(c: CallbackQuery, state: FSMContext, bot: Bot):
         await c.answer()
         return
     n = int(n)
+    lang = b["lang"] or DEFAULT
     db.set_field(b["id"], "rating", n)
     await notify_admins(bot, f"{'⭐' * n} baho · №{b['id']} · {escape(b['name'])} ({escape(b['phone'])})")
     if n >= 4:
-        await c.message.edit_text(f"{'⭐' * n}\n\n<b>Rahmat!</b> Sizni yana kutamiz.\n"
-                                  "Taassurotingizni Instagram'da bo'lishsangiz, biz uchun katta yordam bo'ladi.",
-                                  reply_markup=ikb([[("Instagram", cfg.INSTAGRAM_URL)], [("Yana band qilish", "go_book")]]))
+        await c.message.edit_text(f"{'⭐' * n}\n\n{t(lang, 'review_hi')}",
+                                  reply_markup=ikb([[("Instagram", cfg.INSTAGRAM_URL)], [(t(lang, "book_again"), "go_book")]], lang))
     else:
         await state.set_state(Feedback.text)
         await state.update_data(fb_id=b["id"])
-        await c.message.edit_text(f"{'⭐' * n}\n\nRahmat. <b>Nima yoqmadi?</b> Bir-ikki so'z yozing — tuzatamiz.")
+        await c.message.edit_text(f"{'⭐' * n}\n\n{t(lang, 'review_lo')}")
     await c.answer()
 
 
@@ -861,13 +765,29 @@ async def feedback_text(m: Message, state: FSMContext, bot: Bot):
     data = await state.get_data()
     await state.clear()
     b = db.get(data["fb_id"])
+    lang = b["lang"] or DEFAULT
     db.set_field(b["id"], "feedback", m.text[:1000])
     await notify_admins(bot, f"💬 <b>Mijoz fikri</b> · №{b['id']} · {escape(b['name'])} ({escape(b['phone'])})\n"
                              f"{'⭐' * (b['rating'] or 0)}\n\n{escape(m.text[:1000])}")
-    await m.answer("Rahmat! Fikringiz rahbariyatga yetkazildi.", reply_markup=main_menu())
+    await m.answer(t(lang, "feedback_thanks"), reply_markup=main_menu(lang))
 
 
 # ═════════════ Mini App serveri ═════════════
+
+ERR = {
+    "open_in_tg": {"uz": "Iltimos, sahifani Telegram ichida, bot orqali oching", "ru": "Откройте страницу внутри Telegram через бота", "en": "Please open this page inside Telegram via the bot"},
+    "bad": {"uz": "Ma'lumotlar to'liq emas", "ru": "Данные неполные", "en": "Some details are missing"},
+    "busy": {"uz": "Bu vaqt band yoki seansingizga to'g'ri kelmaydi. Boshqa vaqtni tanlang", "ru": "Это время занято или не подходит для вашего сеанса. Выберите другое", "en": "This time is taken or outside your session. Please pick another"},
+    "taken_now": {"uz": "Bu vaqtni hozirgina boshqa mehmon band qildi. Boshqa vaqtni tanlang", "ru": "Это время только что забронировал другой гость. Выберите другое", "en": "Someone just booked this time. Please pick another"},
+    "fill": {"uz": "Ism va telefon raqamini to'liq yozing", "ru": "Укажите имя и полный номер телефона", "en": "Please enter your name and full phone number"},
+    "bad_handle": {"uz": "Instagram username noto'g'ri. Masalan: @aziza_007", "ru": "Неверный username Instagram. Например: @aziza_007", "en": "Invalid Instagram username. Example: @aziza_007"},
+    "handle_taken": {"uz": "Bu Instagram akkaunt boshqa mijoz nomiga bog'langan. Chegirma bir akkauntga bir kishiga beriladi", "ru": "Этот Instagram уже привязан к другому гостю. Скидка — один аккаунт на одного человека", "en": "This Instagram account is linked to another guest. One account per person"},
+}
+
+
+def err_t(key: str, lang: str) -> str:
+    return ERR[key].get(lang) or ERR[key]["uz"]
+
 
 def check_init_data(init_data: str) -> dict | None:
     """Telegram imzosini tekshiradi; to'g'ri bo'lsa foydalanuvchini qaytaradi."""
@@ -883,21 +803,22 @@ def check_init_data(init_data: str) -> dict | None:
     return json.loads(pairs.get("user", "{}"))
 
 
-def booking_json(b) -> dict:
+def booking_json(b, lang: str = "uz") -> dict:
     s, e = datetime.fromisoformat(b["start"]), datetime.fromisoformat(b["end"])
     return {
-        "id": b["id"], "status": b["status"], "room": cfg.ROOMS.get(b["room"], {}).get("name", b["room"]),
-        "gender": cfg.GENDERS.get(b["gender"] or "", ""), "date": f"{s:%Y-%m-%d}", "date_text": nice_date(s),
-        "time": f"{s:%H:%M} – {e:%H:%M}", "people": b["people"], "price": b["price"], "discount": b["discount"] or 0,
-        "name": b["name"], "phone": b["phone"], "username": b["username"], "instagram": b["instagram"],
+        "id": b["id"], "status": b["status"], "room": rname(b["room"], lang),
+        "gender": GENDERS[lang].get(b["gender"] or "", "") if b["room"] in cfg.ROOMS and not is_mixed(b["room"]) else "",
+        "date": f"{s:%Y-%m-%d}", "date_text": nice_date(s, lang), "time": f"{s:%H:%M} – {e:%H:%M}",
+        "people": b["people"], "price": b["price"], "discount": b["discount"] or 0, "name": b["name"],
+        "phone": b["phone"], "username": b["username"], "instagram": b["instagram"], "insta_status": b["insta_status"],
     }
 
 
 def make_web_app(bot: Bot) -> web.Application:
     app = web.Application()
 
-    def err(t, code=400):
-        return web.json_response({"error": t}, status=code)
+    def err(text, code=400):
+        return web.json_response({"error": text}, status=code)
 
     async def body_user(req):
         try:
@@ -916,9 +837,11 @@ def make_web_app(bot: Bot) -> web.Application:
             sched = {g: window(k, g) for g in (["all"] if is_mixed(k) else list(r["schedule"]))}
             rooms[k] = {"name": r["name"], "desc": r["desc"], "pricing": r["pricing"], "price_2h": r["price_2h"],
                         "capacity": r["capacity"], "schedule": sched, "mixed": is_mixed(k),
+                        "included_people": r.get("included_people"), "extra_person": r.get("extra_person", 0),
                         "photo": f"photos/{k}/{photos[0].name}" if photos else None}
         return web.json_response({
-            "rooms": rooms, "genders": cfg.GENDERS, "today": f"{today0():%Y-%m-%d}", "days_ahead": cfg.DAYS_AHEAD,
+            "included": cfg.INCLUDED, "address": cfg.ADDRESS,
+            "rooms": rooms, "today": f"{today0():%Y-%m-%d}", "days_ahead": cfg.DAYS_AHEAD,
             "step": cfg.SLOT_STEP_MIN, "durations": cfg.DURATIONS, "discount": cfg.INSTAGRAM_DISCOUNT,
             "instagram": cfg.INSTAGRAM_URL, "phone": cfg.PHONE,
         })
@@ -926,50 +849,78 @@ def make_web_app(bot: Bot) -> web.Application:
     async def api_slots(req):
         room, gender, date = req.query.get("room"), req.query.get("gender"), req.query.get("date", "")
         if room not in cfg.ROOMS or gender not in cfg.GENDERS or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
-            return err("Noto'g'ri so'rov")
+            return err("bad request")
         day = datetime.strptime(date, "%Y-%m-%d")
         return web.json_response({"slots": [{"start": s, "durations": d} for s, d in day_slots(room, gender, day)]})
+
+    async def api_lang(req):
+        d, user = await body_user(req)
+        if user and d.get("lang") in LANGS:
+            db.set_lang(user["id"], d["lang"])
+        return web.json_response({"ok": True})
+
+    async def api_insta_check(req):
+        """Username oldindan tekshiriladi: chegirma beriladimi va tekshiruv kerakmi."""
+        d, user = await body_user(req)
+        lang = norm((d or {}).get("lang"))
+        if not user:
+            return err(err_t("open_in_tg", lang), 403)
+        handle = str(d.get("instagram") or "").strip().lstrip("@").lower()
+        if not HANDLE_RE.match(handle):
+            return err(err_t("bad_handle", lang))
+        with db.conn() as c:
+            r = c.one("SELECT user_id, status FROM insta WHERE handle=?", (handle,))
+        if r and r[0] != user["id"]:
+            return err(err_t("handle_taken", lang), 409)
+        return web.json_response({"status": r[1] if r else "new"})
 
     async def api_book(req):
         d, user = await body_user(req)
         if d is None:
-            return err("Noto'g'ri so'rov")
+            return err("bad request")
+        lang = norm(d.get("lang"))
         if not user:
-            return err("Iltimos, sahifani Telegram ichida, bot orqali oching", 403)
+            return err(err_t("open_in_tg", lang), 403)
         room, gender = d.get("room"), d.get("gender")
         if room not in cfg.ROOMS or gender not in cfg.GENDERS:
-            return err("Joy yoki seans tanlanmagan")
+            return err(err_t("bad", lang))
         r = cfg.ROOMS[room]
         try:
             day = datetime.strptime(str(d.get("date")), "%Y-%m-%d")
             start_min, hours, people = int(d["start"]), int(d["hours"]), int(d["people"])
         except Exception:
-            return err("Ma'lumotlar to'liq emas")
+            return err(err_t("bad", lang))
         if not 0 <= (day - today0()).days < cfg.DAYS_AHEAD or not 1 <= people <= r["capacity"]:
-            return err("Tanlov noto'g'ri")
-        # Vaqt shu jins oynasida va hozir bo'shmi — server o'zi qayta hisoblaydi
+            return err(err_t("bad", lang))
         if hours not in dict(day_slots(room, gender, day)).get(start_min, []):
-            return err("Bu vaqt band yoki sizning seansingizga to'g'ri kelmaydi. Boshqa vaqtni tanlang", 409)
+            return err(err_t("busy", lang), 409)
         name = str(d.get("name", "")).strip()[:60]
         digits = "".join(ch for ch in str(d.get("phone", "")) if ch.isdigit())
         if not name or len(digits) < 12:
-            return err("Ism va telefon raqamini to'liq yozing")
-        insta = (str(d.get("instagram") or "").strip().split() or [""])[0][:40] or None
-        if insta and not insta.startswith("@"):
-            insta = "@" + insta
+            return err(err_t("fill", lang))
+        # Instagram chegirmasi: username formati → bitta akkaunt bitta mijozga → avval tasdiqlangan bo'lsa darhol
+        insta, insta_status = None, None
+        raw = str(d.get("instagram") or "").strip().lstrip("@").lower()
+        if raw:
+            if not HANDLE_RE.match(raw):
+                return err(err_t("bad_handle", lang))
+            st = db.claim_handle(raw, user["id"], now() - timedelta(days=cfg.INSTAGRAM_RECHECK_DAYS))
+            if st == "taken":
+                return err(err_t("handle_taken", lang), 409)
+            if st == "rejected":          # oldin topilmagan — yana tekshirib ko'ramiz
+                db.set_handle_status(raw, "claimed")
+                st = "claimed"
+            insta, insta_status = "@" + raw, st
+        db.set_lang(user["id"], lang)
         start = day + timedelta(minutes=start_min)
         b = await create_booking(bot, user_id=user["id"], username=user.get("username"), name=name,
                                  phone="+" + digits, room=room, gender=gender, start=start, hours=hours,
-                                 people=people, instagram=insta)
+                                 people=people, instagram=insta, insta_status=insta_status, lang=lang)
         if not b:
-            return err("Bu vaqtni hozirgina boshqa mehmon band qildi. Boshqa vaqtni tanlang", 409)
-        try:
-            await bot.send_message(user["id"], f"<b>Rahmat, {escape(name)}!</b>\nBron №{b['id']} qabul qilindi. "
-                                               f"Administrator tasdiqlagach xabar beramiz.\n\n{card(b, for_admin=False)}",
-                                   reply_markup=main_menu())
-        except Exception:
-            logging.exception("Mijozga tasdiq xabari yuborilmadi")
-        return web.json_response({"booking": booking_json(b)})
+            return err(err_t("taken_now", lang), 409)
+        await tell_user(bot, b, t(lang, "received", name=escape(name), id=b["id"]) + "\n\n" + card(b, lang)
+                        + f"\n{LINE}\n" + breakdown(room, hours, people, b["discount"] or 0, lang), main_menu(lang))
+        return web.json_response({"booking": booking_json(b, lang)})
 
     async def api_me(req):
         _, user = await body_user(req)
@@ -987,25 +938,53 @@ def make_web_app(bot: Bot) -> web.Application:
             return err(msg, 403)
         return web.json_response({"ok": True, "message": msg, "owner": True})
 
-    async def owner_only(req):
+    async def admin_only(req, owner=False):
         d, user = await body_user(req)
-        return (d, user) if user and is_owner(user["id"]) else (None, None)
+        good = user and (is_owner(user["id"]) if owner else is_admin(user["id"]))
+        return (d, user) if good else (None, None)
+
+    async def api_admin_list(req):
+        _, user = await admin_only(req)
+        if not user:
+            return err("Ruxsat yo'q", 403)
+        return web.json_response({"bookings": [booking_json(b) for b in db.upcoming(now())]})
+
+    async def api_admin_decide(req):
+        d, user = await admin_only(req)
+        if not user:
+            return err("Ruxsat yo'q", 403)
+        status = {"ok": "confirmed", "no": "rejected"}.get(d.get("action"))
+        if not status:
+            return err("Noto'g'ri amal")
+        b = await apply_decision(bot, int(d.get("id", 0)), status, user.get("first_name", "admin"))
+        if not b:
+            return err("Bu bron allaqachon ko'rib chiqilgan", 409)
+        return web.json_response({"booking": booking_json(b)})
+
+    async def api_admin_insta(req):
+        d, user = await admin_only(req)
+        if not user:
+            return err("Ruxsat yo'q", 403)
+        b = await apply_insta(bot, int(d.get("id", 0)), bool(d.get("ok")))
+        if not b:
+            return err("Instagram allaqachon tekshirilgan", 409)
+        return web.json_response({"booking": booking_json(b)})
 
     async def api_admins(req):
-        d, user = await owner_only(req)
+        _, user = await admin_only(req, owner=True)
         if not user:
             return err("Faqat asosiy admin uchun", 403)
         return web.json_response({"admins": [{"id": r["user_id"], "name": r["name"], "owner": r["role"] == "owner"}
                                              for r in db.admins_list()]})
 
     async def api_invite(req):
-        d, user = await owner_only(req)
+        _, user = await admin_only(req, owner=True)
         if not user:
             return err("Faqat asosiy admin uchun", 403)
         return web.json_response({"link": new_invite_link(user["id"]), "hours": cfg.INVITE_HOURS})
 
     async def api_remove(req):
-        d, user = await owner_only(req)
+        d, user = await admin_only(req, owner=True)
         if not user:
             return err("Faqat asosiy admin uchun", 403)
         uid = int(d.get("id", 0))
@@ -1017,32 +996,17 @@ def make_web_app(bot: Bot) -> web.Application:
             pass
         return web.json_response({"ok": True})
 
-    async def api_admin_list(req):
-        _, user = await body_user(req)
-        if not user or not is_admin(user["id"]):
-            return err("Ruxsat yo'q", 403)
-        return web.json_response({"bookings": [booking_json(b) for b in db.upcoming(now())]})
-
-    async def api_admin_decide(req):
-        d, user = await body_user(req)
-        if not user or not is_admin(user["id"]):
-            return err("Ruxsat yo'q", 403)
-        status = {"ok": "confirmed", "no": "rejected"}.get(d.get("action"))
-        if not status:
-            return err("Noto'g'ri amal")
-        b = await apply_decision(bot, int(d.get("id", 0)), status, user.get("first_name", "admin"))
-        if not b:
-            return err("Bu bron allaqachon ko'rib chiqilgan", 409)
-        return web.json_response({"booking": booking_json(b)})
-
     app.router.add_get("/", index)
     app.router.add_get("/api/config", api_config)
     app.router.add_get("/api/slots", api_slots)
+    app.router.add_post("/api/lang", api_lang)
+    app.router.add_post("/api/insta", api_insta_check)
     app.router.add_post("/api/book", api_book)
     app.router.add_post("/api/me", api_me)
     app.router.add_post("/api/admin/login", api_admin_login)
     app.router.add_post("/api/admin/list", api_admin_list)
     app.router.add_post("/api/admin/decide", api_admin_decide)
+    app.router.add_post("/api/admin/insta", api_admin_insta)
     app.router.add_post("/api/admin/admins", api_admins)
     app.router.add_post("/api/admin/invite", api_invite)
     app.router.add_post("/api/admin/remove", api_remove)
@@ -1052,7 +1016,7 @@ def make_web_app(bot: Bot) -> web.Application:
 
 
 async def start_tunnel() -> str:
-    """tools/cloudflared.exe bo'lsa, vaqtinchalik https manzil ochadi."""
+    """tools/cloudflared.exe bo'lsa, vaqtinchalik https manzil ochadi (faqat kompyuterda sinash uchun)."""
     exe = Path(__file__).with_name("tools") / "cloudflared.exe"
     exe = str(exe) if exe.exists() else shutil.which("cloudflared")
     if not exe:
@@ -1115,26 +1079,26 @@ async def main():
     await runner.setup()
     await web.TCPSite(runner, cfg.WEB_HOST, cfg.WEB_PORT).start()
     logging.info("Veb server: %s:%s", cfg.WEB_HOST, cfg.WEB_PORT)
-    WEBAPP_URL = public or await start_tunnel()
+    WEBAPP_URL = (public or await start_tunnel()).rstrip("/")
     if WEBAPP_URL:
         logging.info("Mini App manzili: %s", WEBAPP_URL)
-        await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text="Bron", web_app=WebAppInfo(url=WEBAPP_URL)))
+        await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text="Bron", web_app=WebAppInfo(url=WEBAPP_URL + "/")))
     else:
-        logging.warning("Mini App uchun https manzil yo'q — chat orqali bron ishlaydi")
+        logging.warning("Mini App uchun https manzil yo'q")
 
-    await bot.set_my_commands([BotCommand(command="start", description="Bosh menyu"),
-                               BotCommand(command="bron", description="Joy band qilish")])
-    await bot.set_my_description("Bravo — sauna va basseyn. Bir daqiqada joy band qiling. "
-                                 f"Instagram obunachilariga {cfg.INSTAGRAM_DISCOUNT}% chegirma.")
-    await bot.set_my_short_description("Bravo — sauna va basseyn. Joy band qilish.")
+    for lang in LANGS:
+        code = None if lang == DEFAULT else lang
+        await bot.set_my_commands([BotCommand(command="start", description=t(lang, "btn_book")),
+                                   BotCommand(command="til", description=t(lang, "btn_lang"))], language_code=code)
+        await bot.set_my_short_description(t(lang, "placeholder"), language_code=code)
     asyncio.create_task(scheduler(bot))
 
     if public:
-        await bot.set_webhook(public + "/tg/webhook", secret_token=hook_secret,
+        await bot.set_webhook(WEBAPP_URL + "/tg/webhook", secret_token=hook_secret,
                               allowed_updates=dp.resolve_used_update_types())
-        logging.info("Webhook rejimi: %s/tg/webhook", public)
+        logging.info("Webhook rejimi: %s/tg/webhook", WEBAPP_URL)
         if os.getenv("RENDER_EXTERNAL_URL"):
-            asyncio.create_task(keep_awake(public))
+            asyncio.create_task(keep_awake(WEBAPP_URL))
         await asyncio.Event().wait()  # abadiy ishlaydi
     else:
         await bot.delete_webhook()

@@ -52,8 +52,8 @@ OWNER_IDS: list[int] = []
 INVITE_HOURS = 24  # taklif havolasi necha soat amal qiladi
 
 SAUNA_NAME = "Bravo Sauna"
-PHONE = "+998 XX XXX XX XX"
-ADDRESS = "Manzilni shu yerga yozing"
+PHONE = "+998 95 705 00 33"
+ADDRESS = "Bravo Hotel"
 # Xaritadagi joy, masalan: LOCATION = (41.311081, 69.240562).  None = xarita ko'rsatilmaydi.
 LOCATION = None
 INSTAGRAM_URL = "https://www.instagram.com/bravo_hotel.uz/"

@@ -63,6 +63,21 @@
   .inc div{display:flex;gap:10px;align-items:flex-start;padding:12px;border-radius:12px;background:var(--surface2);font-size:14px;line-height:1.35}
   .inc div.wide{grid-column:1/-1}
   .inc i{font-style:normal}
+  /* galereya */
+  .gal{display:flex;gap:8px;overflow-x:auto;margin:0 -24px;padding:0 24px;scroll-snap-type:x mandatory;scrollbar-width:none}
+  .gal::-webkit-scrollbar{display:none}
+  .gal button{flex:0 0 72%;height:170px;border-radius:14px;overflow:hidden;scroll-snap-align:start;background:var(--surface)}
+  .gal img{width:100%;height:100%;object-fit:cover;display:block}
+  .info .gal{margin:0 -24px 4px}
+  .info .gal button{flex-basis:62%;height:130px}
+  .lb{position:fixed;inset:0;z-index:60;background:#000;display:none;flex-direction:column}
+  .lb.show{display:flex;animation:fade .25s}
+  .lb-top{display:flex;justify-content:space-between;align-items:center;padding:calc(12px + env(safe-area-inset-top)) 18px 12px;color:var(--muted);font-size:14px}
+  .lb-top button{font-size:20px;color:var(--text);padding:4px 8px}
+  .lb-track{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+  .lb-track::-webkit-scrollbar{display:none}
+  .lb-track div{flex:0 0 100%;scroll-snap-align:center;display:flex;align-items:center;justify-content:center}
+  .lb-track img{max-width:100%;max-height:100%;object-fit:contain}
   #infoSheet{z-index:42;box-shadow:0 -20px 60px rgba(0,0,0,.6)}
   .info h4{margin:22px 0 10px;font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
   .info .rm{padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
@@ -241,7 +256,7 @@
 
 <div class="intro" id="intro">
   <img class="bgimg" id="introImg" alt="" onload="this.classList.add('on')"
-       src="https://images.unsplash.com/photo-1757940556610-a114be4733bf?auto=format&fit=crop&w=900&h=1500&q=70">
+       src="gallery/01_basseyn.jpg" style="object-position:62% center">
   <canvas class="steam" id="introSteam"></canvas>
   <div class="top"><div class="langs" data-langs></div></div>
   <div class="in">
@@ -269,7 +284,7 @@
 
 <div class="hero">
   <img id="heroImg" alt="" onload="this.classList.add('on')"
-       src="https://images.unsplash.com/photo-1770573319864-b3513c899089?auto=format&fit=crop&w=900&h=700&q=70">
+       src="gallery/03_basseyn_kechqurun.jpg">
   <canvas class="steam" id="heroSteam"></canvas>
   <div class="bar-top">
     <button class="back" id="backTop">‹ <span data-t="back"></span></button>
@@ -285,6 +300,10 @@
   <section>
     <div class="label"><h2 data-t="s_room"></h2></div>
     <div id="rooms"></div>
+  </section>
+  <section>
+    <div class="label"><h2 data-t="photos"></h2><span id="galCount"></span></div>
+    <div class="gal" id="gal"></div>
   </section>
   <section>
     <button class="infocard" data-info><div><b data-t="info"></b><span data-t="info_sub"></span></div><span>→</span></button>
@@ -352,6 +371,11 @@
   <button class="go" id="infoBook" data-t="book"></button>
 </div>
 
+<div class="lb" id="lb">
+  <div class="lb-top"><span id="lbCount"></span><button id="lbClose" aria-label="close">✕</button></div>
+  <div class="lb-track" id="lbTrack"></div>
+</div>
+
 <div class="done" id="done">
   <svg viewBox="0 0 44 44" fill="none"><circle cx="22" cy="22" r="21" stroke="#4b4641"/><path d="M13 22.5l6 6 12-13" stroke="#efe9e1" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
   <h1 id="doneTitle"></h1>
@@ -403,7 +427,7 @@ function makeSteam(canvas, opt){
 
 /* ============ TARJIMALAR ============ */
 const I18N = {
-  uz:{ welcome:"Xush kelibsiz", info:"To'liq ma'lumot", info_sub:"Narxga nimalar kiradi, vaqtlar, narxlar", book:"Joy band qilish",
+  uz:{ photos:"Suratlar", welcome:"Xush kelibsiz", info:"To'liq ma'lumot", info_sub:"Narxga nimalar kiradi, vaqtlar, narxlar", book:"Joy band qilish",
     included:"Narxga kiradi", i_rooms:"Narxlar va vaqtlar", i_contact:"Manzil va aloqa", i_insta:"Instagram'ga obuna bo'lsangiz — {d}% chegirma",
     lead:"Sauna va basseyn", who:"Kim uchun band qilasiz?", staff:"Xodimlar uchun", back:"Orqaga", change:"o'zgartirish",
     bookings:"Bronlar", s_room:"Joy", s_day:"Kun", s_dur:"Davomiylik", s_time:"Boshlanish vaqti", s_guests:"Mehmonlar", s_contact:"Aloqa",
@@ -423,7 +447,7 @@ const I18N = {
     k_room:"Joy", k_date:"Sana", k_time:"Vaqt", k_guests:"Mehmonlar", k_calc:"Hisob", k_contact:"Aloqa", total:"Jami", sending:"Yuborilmoqda…",
     name_req:"Ismingizni yozing", phone_req:"Telefon raqamini to'liq yozing", thanks:"Rahmat, {n}",
     done_p:"Bron qabul qilindi. Administrator tasdiqlagach, Telegram'da xabar olasiz.", no:"№", net:"Server bilan aloqa yo'q", slots_err:"Vaqtlarni yuklab bo'lmadi", cur:"so'm" },
-  ru:{ welcome:"Добро пожаловать", info:"Полная информация", info_sub:"Что входит в стоимость, время, цены", book:"Забронировать",
+  ru:{ photos:"Фото", welcome:"Добро пожаловать", info:"Полная информация", info_sub:"Что входит в стоимость, время, цены", book:"Забронировать",
     included:"В стоимость входит", i_rooms:"Цены и время", i_contact:"Адрес и контакты", i_insta:"Подписка на Instagram — скидка {d}%",
     lead:"Сауна и бассейн", who:"Для кого бронируете?", staff:"Для сотрудников", back:"Назад", change:"изменить",
     bookings:"Брони", s_room:"Зал", s_day:"День", s_dur:"Длительность", s_time:"Время начала", s_guests:"Гости", s_contact:"Контакты",
@@ -443,7 +467,7 @@ const I18N = {
     k_room:"Зал", k_date:"Дата", k_time:"Время", k_guests:"Гости", k_calc:"Расчёт", k_contact:"Контакты", total:"Итого", sending:"Отправка…",
     name_req:"Укажите имя", phone_req:"Укажите полный номер телефона", thanks:"Спасибо, {n}",
     done_p:"Бронь принята. Когда администратор подтвердит, вы получите сообщение в Telegram.", no:"№", net:"Нет связи с сервером", slots_err:"Не удалось загрузить время", cur:"сум" },
-  en:{ welcome:"Welcome", info:"Full information", info_sub:"What's included, hours, prices", book:"Book now",
+  en:{ photos:"Photos", welcome:"Welcome", info:"Full information", info_sub:"What's included, hours, prices", book:"Book now",
     included:"Included in the price", i_rooms:"Prices & hours", i_contact:"Address & contacts", i_insta:"Follow us on Instagram — {d}% off",
     lead:"Sauna & pool", who:"Who are you booking for?", staff:"Staff only", back:"Back", change:"change",
     bookings:"Bookings", s_room:"Room", s_day:"Day", s_dur:"Duration", s_time:"Start time", s_guests:"Guests", s_contact:"Contact",
@@ -472,7 +496,7 @@ const $ = id => document.getElementById(id);
 const haptic = () => { try{ tg?.HapticFeedback?.selectionChanged(); }catch(e){} };
 const hhmm = m => `${String(Math.floor(m/60)%24).padStart(2,"0")}:${String(m%60).padStart(2,"0")}`;
 const U = id => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=1000&q=72`;
-const STOCK = { klassik: U("photo-1776763255290-147d82e85c08"), premium: U("photo-1776763255373-80346a458ed6") };
+const STOCK = { klassik: "gallery/02_basseyn_jakuzi.jpg", premium: "gallery/01_basseyn.jpg" };
 const initData = tg?.initData || "";
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
@@ -521,10 +545,27 @@ function renderAll(){
   applyStatic(); if(!C) return;
   $("instaTitle").textContent=L("ig_title",{d:C.discount});
   renderIntro(); if(S.gender){ $("genderText").textContent=`${L("genders")[S.gender]} ${L("session")} ·`; renderRooms(); }
-  renderDays(); renderTimes(); igRender();
+  renderDays(); renderTimes(); igRender(); renderGallery();
 }
 
 /* --- Orqaga: Telegram tugmasi + sahifadagi tugma --- */
+/* --- Suratlar: lenta + to'liq ekranda ko'rish (barmoq bilan suriladi) --- */
+const galHtml = () => (C?.gallery||[]).map((src,i)=>`<button data-gi="${i}"><img loading="lazy" src="${src}" alt=""></button>`).join("");
+function bindGal(root){ root.querySelectorAll("[data-gi]").forEach(b=>b.onclick=()=>openLb(+b.dataset.gi)); }
+function renderGallery(){
+  if(!C?.gallery?.length) return;
+  $("gal").innerHTML=galHtml(); $("galCount").textContent=C.gallery.length; bindGal($("gal"));
+}
+function openLb(i){
+  const t=$("lbTrack"); t.innerHTML=C.gallery.map(s=>`<div><img src="${s}" alt=""></div>`).join("");
+  $("lb").classList.add("show"); haptic(); syncBack();
+  requestAnimationFrame(()=>{ t.scrollLeft=i*t.clientWidth; lbCount(); });
+}
+const lbCount=()=>{ const t=$("lbTrack"); $("lbCount").textContent=`${Math.round(t.scrollLeft/t.clientWidth)+1} / ${C.gallery.length}`; };
+$("lbTrack").addEventListener("scroll",lbCount,{passive:true});
+function closeLb(){ $("lb").classList.remove("show"); syncBack(); }
+$("lbClose").onclick=closeLb;
+
 /* --- To'liq ma'lumot --- */
 function renderInfo(){
   if(!C) return;
@@ -536,16 +577,18 @@ function renderInfo(){
     const ex = r.pricing==="flat" && r.included_people ? `<span>${L("extra",{n:r.included_people,p:money(r.extra_person)})}</span>` : "";
     return `<div class="rm"><b>${esc(tr(r.name))}</b><span>${esc(tr(r.desc))}</span><span>${pr}</span>${ex}<span>${sch} · ${L("tz")}</span></div>`;
   }).join("");
-  $("infoBody").innerHTML = `<h4>${L("included")}</h4><div class="inc">${inc}</div>
+  $("infoBody").innerHTML = `<div class="gal">${galHtml()}</div><h4>${L("included")}</h4><div class="inc">${inc}</div>
     <h4>${L("i_rooms")}</h4>${rooms}
     <p class="hint">📸 ${L("i_insta",{d:C.discount})}</p>
     <h4>${L("i_contact")}</h4><div class="rm"><span>${esc(C.address)}</span><span><a href="tel:${esc(C.phone)}">${esc(C.phone)}</a></span></div>`;
+  bindGal($("infoBody"));
 }
 function infoSheet(on){ if(on) renderInfo(); $("infoSheet").classList.toggle("on",on); $("veil").classList.toggle("on",on); syncBack(); }
 document.querySelectorAll("[data-info]").forEach(b=>b.onclick=()=>{ haptic(); infoSheet(true); });
 $("infoBook").onclick=()=>{ infoSheet(false); if(!$("intro").classList.contains("hide")) document.querySelector(".gbtn")?.scrollIntoView({block:"center"}); };
 
 function goBack(){
+  if($("lb").classList.contains("show")) return closeLb();
   if($("infoSheet").classList.contains("on")) return infoSheet(false);
   if($("sheet").classList.contains("on")) return sheet(false);
   if($("admin").classList.contains("show")) return closeAdmin();
@@ -554,7 +597,8 @@ function goBack(){
 }
 function syncBack(){
   if(!tg?.BackButton) return;
-  const atIntro = !$("intro").classList.contains("hide") && !$("admin").classList.contains("show") && !$("infoSheet").classList.contains("on");
+  const atIntro = !$("intro").classList.contains("hide") && !$("admin").classList.contains("show")
+    && !$("infoSheet").classList.contains("on") && !$("lb").classList.contains("show");
   atIntro ? tg.BackButton.hide() : tg.BackButton.show();
 }
 tg?.BackButton?.onClick(goBack);

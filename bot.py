@@ -841,6 +841,7 @@ def make_web_app(bot: Bot) -> web.Application:
                         "photo": f"photos/{k}/{photos[0].name}" if photos else None}
         return web.json_response({
             "included": cfg.INCLUDED, "address": cfg.ADDRESS,
+            "gallery": [f"gallery/{p.name}" for p in sorted((ASSETS / "gallery").glob("*.jpg"))],
             "rooms": rooms, "today": f"{today0():%Y-%m-%d}", "days_ahead": cfg.DAYS_AHEAD,
             "step": cfg.SLOT_STEP_MIN, "durations": cfg.DURATIONS, "discount": cfg.INSTAGRAM_DISCOUNT,
             "instagram": cfg.INSTAGRAM_URL, "phone": cfg.PHONE,
@@ -1012,6 +1013,8 @@ def make_web_app(bot: Bot) -> web.Application:
     app.router.add_post("/api/admin/remove", api_remove)
     PHOTOS.mkdir(parents=True, exist_ok=True)
     app.router.add_static("/photos/", PHOTOS, show_index=False)
+    (ASSETS / "gallery").mkdir(parents=True, exist_ok=True)
+    app.router.add_static("/gallery/", ASSETS / "gallery", show_index=False)
     return app
 
 

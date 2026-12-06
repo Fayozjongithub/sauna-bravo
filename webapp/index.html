@@ -77,7 +77,8 @@
   .gbtn span{font-size:13px;color:#bdb3a8}
   .gbtn i{font-style:normal;font-size:20px;color:var(--muted)}
   .intro .note{font-size:12px;color:var(--muted);margin-top:8px;text-align:center}
-  .intro .staff{display:block;margin:18px auto 0;font-size:12px;color:var(--faint);text-decoration:underline}
+  .intro .staff{display:none;margin:18px auto 0;font-size:12px;color:var(--faint);text-decoration:underline}
+  .intro .staff.on{display:block}  /* faqat asosiy adminga ko'rinadi */
 
   /* ---------- asosiy ---------- */
   .hero{position:relative;height:290px;overflow:hidden;background:#1b1611}
@@ -839,7 +840,10 @@ function renderAdmin(){
   if(initData && new URLSearchParams(location.search).get("lang")) api("lang",{initData,lang:LANG}).catch(()=>{});
   renderAll(); syncBack();
   if(location.hash==="#admin") openAdmin();
-  if(initData) api("me",{initData}).then(m=>m.admin&&$("adminBtn").classList.add("on")).catch(()=>{});
+  if(initData) api("me",{initData}).then(m=>{
+    if(m.admin) $("adminBtn").classList.add("on");
+    if(m.owner) $("staffLink").classList.add("on");
+  }).catch(()=>{});
 })();
 </script>
 </body>

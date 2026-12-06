@@ -70,6 +70,22 @@
   .gal img{width:100%;height:100%;object-fit:cover;display:block}
   .info .gal{margin:0 -24px 4px}
   .info .gal button{flex-basis:62%;height:130px}
+  /* galereya animatsiyasi: sekin "Ken Burns" yaqinlashuv, ketma-ket kirib kelish, avtomatik aylanish (JS) */
+  .gal{scroll-behavior:smooth}
+  .gal img{animation:kb 16s ease-in-out infinite alternate;transform-origin:center}
+  .gal button:nth-child(2n) img{animation-delay:-5s;transform-origin:30% 60%}
+  .gal button:nth-child(3n) img{animation-delay:-10s;transform-origin:70% 40%}
+  @keyframes kb{from{transform:scale(1.02)}to{transform:scale(1.16)}}
+  .gal button{opacity:0;transform:translateX(40px) scale(.96);transition:opacity .7s ease, transform .7s cubic-bezier(.2,.7,.2,1), box-shadow .3s}
+  .gal.show button{opacity:1;transform:none}
+  .gal button:active{transform:scale(.97)}
+  .gal-dots{display:flex;gap:6px;justify-content:center;margin-top:12px}
+  .gal-dots i{width:6px;height:6px;border-radius:6px;background:var(--faint);transition:width .3s, background .3s}
+  .gal-dots i.on{width:18px;background:var(--accent)}
+  .lb.show .lb-track img{animation:lbzoom .45s cubic-bezier(.2,.7,.2,1)}
+  @keyframes lbzoom{from{opacity:0;transform:scale(.88)}to{opacity:1;transform:none}}
+  .lb-track div img{transition:transform .4s ease, opacity .4s ease}
+  .lb-track div.off img{transform:scale(.92);opacity:.4}
   .lb{position:fixed;inset:0;z-index:60;background:#000;display:none;flex-direction:column}
   .lb.show{display:flex;animation:fade .25s}
   .lb-top{display:flex;justify-content:space-between;align-items:center;padding:calc(12px + env(safe-area-inset-top)) 18px 12px;color:var(--muted);font-size:14px}
@@ -78,7 +94,23 @@
   .lb-track::-webkit-scrollbar{display:none}
   .lb-track div{flex:0 0 100%;scroll-snap-align:center;display:flex;align-items:center;justify-content:center}
   .lb-track img{max-width:100%;max-height:100%;object-fit:contain}
-  #infoSheet{z-index:42;box-shadow:0 -20px 60px rgba(0,0,0,.6)}
+  #infoSheet{z-index:42;box-shadow:0 -20px 60px rgba(0,0,0,.6);
+    top:calc(env(safe-area-inset-top) + 56px);max-height:none}   /* to'liq balandlik, ichi aylanadi */
+  #infoSheet .close{position:sticky;top:-10px;float:right;margin:-4px -8px 0 0;font-size:20px;padding:6px 10px;color:var(--muted);z-index:2}
+  button,.grab,h1,h2,h3,h4,.label,.welcome,.brand{-webkit-user-select:none;user-select:none}
+
+  /* ochilganda elementlar ketma-ket paydo bo'ladi */
+  .stagger > *{opacity:0;transform:translateY(14px);animation:rise .6s cubic-bezier(.2,.7,.2,1) forwards}
+  .reveal{opacity:0;transform:translateY(22px);transition:opacity .8s ease, transform .8s cubic-bezier(.2,.7,.2,1)}
+  .reveal.in{opacity:1;transform:none}
+  /* logo: oltin nur va BRAVO ustidan yaltiroq o'tadi */
+  .mark{animation:glow 3.2s 2.4s ease-in-out infinite}
+  @keyframes glow{0%,100%{filter:drop-shadow(0 0 0 rgba(207,165,123,0))}50%{filter:drop-shadow(0 0 14px rgba(207,165,123,.55))}}
+  .brand span{background:linear-gradient(100deg,#efe9e1 40%,#ffe2bd 50%,#efe9e1 60%) 0 0/300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent}
+  .brand.shine span{animation:letter .9s cubic-bezier(.2,.7,.2,1) forwards, shine 4s 3s ease-in-out infinite}
+  @keyframes shine{0%{background-position:100% 0}60%,100%{background-position:0 0}}
+  .hero img.on{animation:kenburns 22s ease-in-out infinite alternate}
+  @keyframes kenburns{from{transform:scale(1)}to{transform:scale(1.12) translate(-2%,-1%)}}
   .info h4{margin:22px 0 10px;font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
   .info .rm{padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
   .info .rm b{display:block;font-size:16px;font-weight:500;margin-bottom:4px}
@@ -199,7 +231,9 @@
 
   .veil{position:fixed;inset:0;z-index:25;background:rgba(0,0,0,.55);opacity:0;visibility:hidden;transition:.3s}
   .veil.on{opacity:1;visibility:visible}
-  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:26;background:var(--surface);border-radius:22px 22px 0 0;max-height:92vh;overflow-y:auto;
+  /* Telegram oynasining haqiqiy balandligi (--tg-viewport-stable-height) — ekrandan chiqib ketmasin */
+  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:26;background:var(--surface);border-radius:22px 22px 0 0;
+    max-height:calc(var(--tg-viewport-stable-height, 100dvh) - 24px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;
     padding:10px 24px calc(22px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .35s cubic-bezier(.2,.8,.2,1)}
   .sheet.on{transform:none}
   .grab{width:40px;height:4px;border-radius:4px;background:var(--faint);margin:0 auto 18px}
@@ -249,7 +283,7 @@
   .toast{position:fixed;left:16px;right:16px;top:14px;z-index:50;background:#2a2420;border:1px solid var(--line2);border-radius:12px;padding:13px 16px;font-size:14px;display:none}
   .toast.show{display:block;animation:fade .25s}
   .loading{opacity:.35;pointer-events:none}
-  @media (prefers-reduced-motion: reduce){ canvas.steam{display:none} }
+  @media (prefers-reduced-motion: reduce){ #pageSteam{display:none} }
 </style>
 </head>
 <body>
@@ -269,7 +303,7 @@
         <path class="wave" d="M17 48c4 0 4-2.5 7.5-2.5S28 48 32 48s4-2.5 7.5-2.5S43 48 47 48" stroke="#7fc6d6" stroke-width="1.4" stroke-linecap="round"/>
       </svg>
       <div class="welcome" data-t="welcome"></div>
-      <h1 class="brand" id="brand" aria-label="Bravo"></h1>
+      <h1 class="brand shine" id="brand" aria-label="Bravo"></h1>
       <p class="lead" data-t="lead"></p>
     </div>
     <div class="q" data-t="who"></div>
@@ -304,6 +338,7 @@
   <section>
     <div class="label"><h2 data-t="photos"></h2><span id="galCount"></span></div>
     <div class="gal" id="gal"></div>
+    <div class="gal-dots" id="galDots"></div>
   </section>
   <section>
     <button class="infocard" data-info><div><b data-t="info"></b><span data-t="info_sub"></span></div><span>→</span></button>
@@ -365,6 +400,7 @@
 </div>
 
 <div class="sheet info" id="infoSheet">
+  <button class="close" id="infoClose" aria-label="close">✕</button>
   <div class="grab"></div>
   <h3 data-t="info"></h3>
   <div id="infoBody"></div>
@@ -552,16 +588,35 @@ function renderAll(){
 /* --- Suratlar: lenta + to'liq ekranda ko'rish (barmoq bilan suriladi) --- */
 const galHtml = () => (C?.gallery||[]).map((src,i)=>`<button data-gi="${i}"><img loading="lazy" src="${src}" alt=""></button>`).join("");
 function bindGal(root){ root.querySelectorAll("[data-gi]").forEach(b=>b.onclick=()=>openLb(+b.dataset.gi)); }
+function staggerIn(root){
+  root.querySelectorAll("button").forEach((b,i)=>b.style.transitionDelay=(i*.09)+"s");
+  requestAnimationFrame(()=>root.classList.add("show"));
+}
 function renderGallery(){
   if(!C?.gallery?.length) return;
-  $("gal").innerHTML=galHtml(); $("galCount").textContent=C.gallery.length; bindGal($("gal"));
+  const g=$("gal"); g.innerHTML=galHtml(); $("galCount").textContent=C.gallery.length; bindGal(g);
+  $("galDots").innerHTML=C.gallery.map((_,i)=>`<i class="${i?"":"on"}"></i>`).join("");
+  galObs.observe(g);
 }
+// lenta ekranga kirganda suratlar ketma-ket kirib keladi va o'zi aylana boshlaydi
+let galVisible=false, galPause=0;
+const galObs=new IntersectionObserver(es=>es.forEach(e=>{ galVisible=e.isIntersecting; if(e.isIntersecting) staggerIn(e.target); }),{threshold:.3});
+const galIdx=()=>{ const g=$("gal"), w=g.querySelector("button")?.offsetWidth+8||1; return Math.round(g.scrollLeft/w); };
+$("gal").addEventListener("scroll",()=>{ const i=galIdx(); $("galDots").querySelectorAll("i").forEach((d,k)=>d.classList.toggle("on",k===i)); },{passive:true});
+["touchstart","pointerdown","wheel"].forEach(ev=>$("gal").addEventListener(ev,()=>galPause=Date.now()+8000,{passive:true}));
+setInterval(()=>{
+  const g=$("gal"); if(!galVisible||Date.now()<galPause||$("lb").classList.contains("show")||!C?.gallery) return;
+  const w=g.querySelector("button")?.offsetWidth+8; if(!w) return;
+  const next=(galIdx()+1)%C.gallery.length; g.scrollTo({left:next*w,behavior:"smooth"});
+},3500);
 function openLb(i){
   const t=$("lbTrack"); t.innerHTML=C.gallery.map(s=>`<div><img src="${s}" alt=""></div>`).join("");
   $("lb").classList.add("show"); haptic(); syncBack();
   requestAnimationFrame(()=>{ t.scrollLeft=i*t.clientWidth; lbCount(); });
 }
-const lbCount=()=>{ const t=$("lbTrack"); $("lbCount").textContent=`${Math.round(t.scrollLeft/t.clientWidth)+1} / ${C.gallery.length}`; };
+const lbCount=()=>{ const t=$("lbTrack"), i=Math.round(t.scrollLeft/t.clientWidth);
+  $("lbCount").textContent=`${i+1} / ${C.gallery.length}`;
+  [...t.children].forEach((d,k)=>d.classList.toggle("off",k!==i)); };
 $("lbTrack").addEventListener("scroll",lbCount,{passive:true});
 function closeLb(){ $("lb").classList.remove("show"); syncBack(); }
 $("lbClose").onclick=closeLb;
@@ -581,8 +636,22 @@ function renderInfo(){
     <h4>${L("i_rooms")}</h4>${rooms}
     <p class="hint">📸 ${L("i_insta",{d:C.discount})}</p>
     <h4>${L("i_contact")}</h4><div class="rm"><span>${esc(C.address)}</span>${C.map?`<span><a href="${esc(C.map)}" target="_blank" style="color:var(--accent)">🗺 ${L("map")}</a></span>`:""}<span><a href="tel:${esc(C.phone)}">${esc(C.phone)}</a></span></div>`;
-  bindGal($("infoBody"));
+  bindGal($("infoBody")); staggerIn($("infoBody").querySelector(".gal"));
+  // ochilganda bo'limlar ketma-ket paydo bo'ladi
+  const box=$("infoBody"); box.classList.remove("stagger"); void box.offsetWidth; box.classList.add("stagger");
+  [...box.children].forEach((el,i)=>el.style.animationDelay=(.08+i*.06)+"s");
+  box.querySelectorAll(".inc div").forEach((el,i)=>{ el.style.opacity=0; el.style.animation=`rise .5s ${.25+i*.04}s ease forwards`; });
 }
+$("infoClose").onclick=()=>infoSheet(false);
+
+/* kirish animatsiyasini qayta o'ynatish (orqaga qaytilganda ham) */
+function replayIntro(){
+  document.querySelectorAll(".intro .mark *, .intro .welcome, .intro .brand span, .intro .lead, .intro .q, #gbtns, .intro .note, .intro .infolink, .intro .staff")
+    .forEach(el=>{ el.style.animation="none"; void el.offsetWidth; el.style.animation=""; });
+}
+/* asosiy sahifa bo'limlari ekranga kirganda paydo bo'ladi */
+const revealObs = new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add("in"); revealObs.unobserve(e.target);} }),{threshold:.12});
+document.querySelectorAll("main section").forEach(s=>{ s.classList.add("reveal"); revealObs.observe(s); });
 function infoSheet(on){ if(on) renderInfo(); $("infoSheet").classList.toggle("on",on); $("veil").classList.toggle("on",on); syncBack(); }
 document.querySelectorAll("[data-info]").forEach(b=>b.onclick=()=>{ haptic(); infoSheet(true); });
 $("infoBook").onclick=()=>{ infoSheet(false); if(!$("intro").classList.contains("hide")) document.querySelector(".gbtn")?.scrollIntoView({block:"center"}); };
@@ -615,7 +684,7 @@ function renderIntro(){
   if (mk){ const w=C.rooms[mk].schedule.all; $("mixNote").textContent=L("mixed_note",{room:tr(C.rooms[mk].name), a:hhmm(w[0]), b:hhmm(w[1])}); }
   document.querySelectorAll(".gbtn").forEach(b=>b.onclick=()=>{ haptic(); chooseGender(b.dataset.g); });
 }
-function showIntro(){ $("intro").classList.remove("hide"); document.body.classList.add("lock"); window.scrollTo(0,0); syncBack(); }
+function showIntro(){ replayIntro(); $("intro").classList.remove("hide"); document.body.classList.add("lock"); window.scrollTo(0,0); syncBack(); }
 function chooseGender(g){
   S.gender=g; S.start=null; localStorage.setItem("bravo_gender",g);
   $("genderText").textContent = `${L("genders")[g]} ${L("session")} ·`;

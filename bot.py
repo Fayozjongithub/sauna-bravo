@@ -304,7 +304,7 @@ def map_buttons(lang: str = "uz") -> list:
     if not cfg.LOCATION:
         return []
     lat, lon = cfg.LOCATION
-    return [[(t(lang, "map"), f"https://yandex.uz/maps/?pt={lon},{lat}&z=17&l=map")],
+    return [[(t(lang, "map"), getattr(cfg, "MAP_URL", "") or f"https://yandex.uz/maps/?pt={lon},{lat}&z=17&l=map")],
             [(t(lang, "taxi"), f"https://3.redirect.appmetrica.yandex.com/route?end-lat={lat}&end-lon={lon}"
                                "&appmetrica_tracking_id=1178268795219780156")]]
 
@@ -840,7 +840,7 @@ def make_web_app(bot: Bot) -> web.Application:
                         "included_people": r.get("included_people"), "extra_person": r.get("extra_person", 0),
                         "photo": f"photos/{k}/{photos[0].name}" if photos else None}
         return web.json_response({
-            "included": cfg.INCLUDED, "address": cfg.ADDRESS,
+            "included": cfg.INCLUDED, "address": cfg.ADDRESS, "map": getattr(cfg, "MAP_URL", ""),
             "gallery": [f"gallery/{p.name}" for p in sorted((ASSETS / "gallery").glob("*.jpg"))],
             "rooms": rooms, "today": f"{today0():%Y-%m-%d}", "days_ahead": cfg.DAYS_AHEAD,
             "step": cfg.SLOT_STEP_MIN, "durations": cfg.DURATIONS, "discount": cfg.INSTAGRAM_DISCOUNT,

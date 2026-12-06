@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="uz">
 <head>
 <meta charset="utf-8">
@@ -427,7 +427,7 @@ function makeSteam(canvas, opt){
 
 /* ============ TARJIMALAR ============ */
 const I18N = {
-  uz:{ photos:"Suratlar", welcome:"Xush kelibsiz", info:"To'liq ma'lumot", info_sub:"Narxga nimalar kiradi, vaqtlar, narxlar", book:"Joy band qilish",
+  uz:{ photos:"Suratlar", map:"Xaritada ochish", welcome:"Xush kelibsiz", info:"To'liq ma'lumot", info_sub:"Narxga nimalar kiradi, vaqtlar, narxlar", book:"Joy band qilish",
     included:"Narxga kiradi", i_rooms:"Narxlar va vaqtlar", i_contact:"Manzil va aloqa", i_insta:"Instagram'ga obuna bo'lsangiz — {d}% chegirma",
     lead:"Sauna va basseyn", who:"Kim uchun band qilasiz?", staff:"Xodimlar uchun", back:"Orqaga", change:"o'zgartirish",
     bookings:"Bronlar", s_room:"Joy", s_day:"Kun", s_dur:"Davomiylik", s_time:"Boshlanish vaqti", s_guests:"Mehmonlar", s_contact:"Aloqa",
@@ -447,7 +447,7 @@ const I18N = {
     k_room:"Joy", k_date:"Sana", k_time:"Vaqt", k_guests:"Mehmonlar", k_calc:"Hisob", k_contact:"Aloqa", total:"Jami", sending:"Yuborilmoqda…",
     name_req:"Ismingizni yozing", phone_req:"Telefon raqamini to'liq yozing", thanks:"Rahmat, {n}",
     done_p:"Bron qabul qilindi. Administrator tasdiqlagach, Telegram'da xabar olasiz.", no:"№", net:"Server bilan aloqa yo'q", slots_err:"Vaqtlarni yuklab bo'lmadi", cur:"so'm" },
-  ru:{ photos:"Фото", welcome:"Добро пожаловать", info:"Полная информация", info_sub:"Что входит в стоимость, время, цены", book:"Забронировать",
+  ru:{ photos:"Фото", map:"Открыть на карте", welcome:"Добро пожаловать", info:"Полная информация", info_sub:"Что входит в стоимость, время, цены", book:"Забронировать",
     included:"В стоимость входит", i_rooms:"Цены и время", i_contact:"Адрес и контакты", i_insta:"Подписка на Instagram — скидка {d}%",
     lead:"Сауна и бассейн", who:"Для кого бронируете?", staff:"Для сотрудников", back:"Назад", change:"изменить",
     bookings:"Брони", s_room:"Зал", s_day:"День", s_dur:"Длительность", s_time:"Время начала", s_guests:"Гости", s_contact:"Контакты",
@@ -467,7 +467,7 @@ const I18N = {
     k_room:"Зал", k_date:"Дата", k_time:"Время", k_guests:"Гости", k_calc:"Расчёт", k_contact:"Контакты", total:"Итого", sending:"Отправка…",
     name_req:"Укажите имя", phone_req:"Укажите полный номер телефона", thanks:"Спасибо, {n}",
     done_p:"Бронь принята. Когда администратор подтвердит, вы получите сообщение в Telegram.", no:"№", net:"Нет связи с сервером", slots_err:"Не удалось загрузить время", cur:"сум" },
-  en:{ photos:"Photos", welcome:"Welcome", info:"Full information", info_sub:"What's included, hours, prices", book:"Book now",
+  en:{ photos:"Photos", map:"Open map", welcome:"Welcome", info:"Full information", info_sub:"What's included, hours, prices", book:"Book now",
     included:"Included in the price", i_rooms:"Prices & hours", i_contact:"Address & contacts", i_insta:"Follow us on Instagram — {d}% off",
     lead:"Sauna & pool", who:"Who are you booking for?", staff:"Staff only", back:"Back", change:"change",
     bookings:"Bookings", s_room:"Room", s_day:"Day", s_dur:"Duration", s_time:"Start time", s_guests:"Guests", s_contact:"Contact",
@@ -580,7 +580,7 @@ function renderInfo(){
   $("infoBody").innerHTML = `<div class="gal">${galHtml()}</div><h4>${L("included")}</h4><div class="inc">${inc}</div>
     <h4>${L("i_rooms")}</h4>${rooms}
     <p class="hint">📸 ${L("i_insta",{d:C.discount})}</p>
-    <h4>${L("i_contact")}</h4><div class="rm"><span>${esc(C.address)}</span><span><a href="tel:${esc(C.phone)}">${esc(C.phone)}</a></span></div>`;
+    <h4>${L("i_contact")}</h4><div class="rm"><span>${esc(C.address)}</span>${C.map?`<span><a href="${esc(C.map)}" target="_blank" style="color:var(--accent)">🗺 ${L("map")}</a></span>`:""}<span><a href="tel:${esc(C.phone)}">${esc(C.phone)}</a></span></div>`;
   bindGal($("infoBody"));
 }
 function infoSheet(on){ if(on) renderInfo(); $("infoSheet").classList.toggle("on",on); $("veil").classList.toggle("on",on); syncBack(); }

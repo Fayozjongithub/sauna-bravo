@@ -53,9 +53,10 @@ INVITE_HOURS = 24  # taklif havolasi necha soat amal qiladi
 
 SAUNA_NAME = "Bravo Sauna"
 PHONE = "+998 95 705 00 33"
-ADDRESS = "Bravo Hotel"
-# Xaritadagi joy, masalan: LOCATION = (41.311081, 69.240562).  None = xarita ko'rsatilmaydi.
-LOCATION = None
+ADDRESS = "Bravo Hotel, Samarqand, Amir Temur ko'chasi (Agro Bravo)"
+# Xaritadagi joy (Google Maps: Bravo_hotel.uz)
+LOCATION = (39.6504869, 66.9478203)
+MAP_URL = "https://www.google.com/maps/place/Bravo_hotel.uz/@39.6504869,66.9478203,17z"
 INSTAGRAM_URL = "https://www.instagram.com/bravo_hotel.uz/"
 INSTAGRAM_DISCOUNT = 10  # foiz
 # Obunadan chiqib ketishga qarshi: tasdiqlangan obuna shuncha kundan keyin qayta tekshiriladi.

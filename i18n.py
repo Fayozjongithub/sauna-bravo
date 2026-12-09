@@ -110,6 +110,26 @@ T = {
         "ru": "Страница бронирования сейчас недоступна. Попробуйте позже или позвоните: {phone}",
         "en": "The booking page is unavailable right now. Please try later or call: {phone}",
     },
+    "move_btn": {"uz": "Boshqa vaqtga ko'chirish", "ru": "Перенести на другое время", "en": "Move to another time"},
+    "move_day": {"uz": "Bron №{id}: qaysi kunga ko'chiramiz?", "ru": "Бронь №{id}: на какой день перенести?", "en": "Booking #{id}: which day?"},
+    "move_time": {"uz": "{date}: bo'sh vaqtni tanlang ({h})", "ru": "{date}: выберите свободное время ({h})", "en": "{date}: pick a free time ({h})"},
+    "move_none": {"uz": "Bu kunda bo'sh vaqt yo'q, boshqa kunni tanlang", "ru": "На этот день свободного времени нет", "en": "No free time this day"},
+    "moved": {
+        "uz": "🔁 <b>Bron ko'chirildi.</b> Administrator yangi vaqtni tasdiqlagach xabar beramiz.",
+        "ru": "🔁 <b>Бронь перенесена.</b> Сообщим, когда администратор подтвердит новое время.",
+        "en": "🔁 <b>Booking moved.</b> We'll message you once staff confirm the new time.",
+    },
+    "move_fail": {"uz": "Bu vaqt hozirgina band bo'ldi, boshqasini tanlang", "ru": "Это время только что заняли, выберите другое", "en": "That time was just taken, pick another"},
+    "too_late": {
+        "uz": "Boshlanishiga {h} soatdan kam qoldi — bronni o'zgartirish uchun qo'ng'iroq qiling: {phone}",
+        "ru": "До начала меньше {h} ч — чтобы изменить бронь, позвоните: {phone}",
+        "en": "Less than {h} h before start — please call to change it: {phone}",
+    },
+    "rules": {
+        "uz": "Bronni boshlanishidan {h} soat oldingacha bepul bekor qilish yoki boshqa vaqtga ko'chirish mumkin («Mening bronlarim»).",
+        "ru": "Бронь можно бесплатно отменить или перенести не позднее чем за {h} ч до начала («Мои брони»).",
+        "en": "You can cancel or move a booking for free up to {h} h before it starts (“My bookings”).",
+    },
     "map": {"uz": "Xaritada ochish", "ru": "Открыть на карте", "en": "Open map"},
     "taxi": {"uz": "Taksi chaqirish", "ru": "Вызвать такси", "en": "Call a taxi"},
 }

@@ -1,4 +1,4 @@
-"""Bronlar bazasi: kompyuterda SQLite fayl, serverda Postgres (Neon, bepul).
+﻿"""Bronlar bazasi: kompyuterda SQLite fayl, serverda Postgres (Neon, bepul).
 
 DATABASE_URL (postgresql://...) berilsa — Postgres, aks holda bookings.db (SQLite).
 Barcha so'rovlar ikkala bazada bir xil ishlaydi.
@@ -22,7 +22,7 @@ STATUS_UZ = {
     "cancelled": "🚫 Bekor qilingan",
 }
 BOOKING_COLS = ("user_id, username, name, phone, room, start, \"end\", people, price, status, created, "
-                "instagram, discount, gender, insta_status, lang")
+                "instagram, discount, gender, insta_status, lang, source")
 
 
 class Row(dict):
@@ -128,7 +128,7 @@ def init():
                 status TEXT NOT NULL DEFAULT 'pending', created TEXT NOT NULL)""")
         extra = [("instagram", "TEXT"), ("discount", "INTEGER DEFAULT 0"), ("reminded", "INTEGER DEFAULT 0"),
                  ("asked_review", "INTEGER DEFAULT 0"), ("rating", "INTEGER"), ("feedback", "TEXT"), ("gender", "TEXT"),
-                 ("insta_status", "TEXT"), ("lang", "TEXT")]
+                 ("insta_status", "TEXT"), ("lang", "TEXT"), ("source", "TEXT")]
         if PG:
             for col, ddl in extra:
                 c.run(f"ALTER TABLE bookings ADD COLUMN IF NOT EXISTS {col} {ddl}")
@@ -267,8 +267,10 @@ def add_if_free(**b) -> int | None:
     Ikki kishi bir vaqtda bossa ham faqat birinchisi o'tadi, ikkinchisi None oladi (vaqt band).
     Ikki oraliq [a1,a2) va [b1,b2) kesishadi, agar a1 < b2 va b1 < a2 bo'lsa.
     """
-    for k in ("gender", "insta_status", "lang"):
+    for k in ("gender", "insta_status", "lang", "source", "instagram"):
         b.setdefault(k, None)
+    b.setdefault("discount", 0)
+    b.setdefault("status", "pending")   # admin qo'shgani / yopilgan vaqt — darhol 'confirmed'
     with conn(tx=True) as c:
         _lock_room(c, b["room"])
         clash = c.one("SELECT COUNT(*) FROM bookings WHERE room=? AND status IN (?,?) AND start < ? AND \"end\" > ?",
@@ -276,12 +278,34 @@ def add_if_free(**b) -> int | None:
         if clash:
             return None
         vals = (b["user_id"], b["username"], b["name"], b["phone"], b["room"], b["start"], b["end"], b["people"],
-                b["price"], "pending", b["created"], b["instagram"], b["discount"], b["gender"],
-                b["insta_status"], b["lang"])
+                b["price"], b["status"], b["created"], b["instagram"], b["discount"], b["gender"],
+                b["insta_status"], b["lang"], b["source"])
         q = f"INSERT INTO bookings ({BOOKING_COLS}) VALUES ({','.join('?' * len(vals))})"
         if PG:
             return c.one(q + " RETURNING id", vals)[0]
         return c.run(q, vals).lastrowid
+
+
+def move_if_free(booking_id: int, start: str, end: str) -> bool:
+    """Bronni boshqa vaqtga ko'chirish — xuddi band qilishdek qulf ostida, o'zini hisobga olmay tekshiradi."""
+    with conn(tx=True) as c:
+        b = c.one("SELECT room FROM bookings WHERE id=?", (booking_id,))
+        if not b:
+            return False
+        _lock_room(c, b[0])
+        clash = c.one("SELECT COUNT(*) FROM bookings WHERE room=? AND id<>? AND status IN (?,?) AND start < ? AND \"end\" > ?",
+                      (b[0], booking_id, *ACTIVE, end, start))[0]
+        if clash:
+            return False
+        return c.count("UPDATE bookings SET start=?, \"end\"=?, status='pending', reminded=0 WHERE id=? AND status IN (?,?)",
+                       (start, end, booking_id, *ACTIVE)) == 1
+
+
+def clashes(room: str, start: str, end: str):
+    """Shu oraliqqa tushadigan faol bronlar (yopishdan oldin ko'rsatish uchun)."""
+    with conn() as c:
+        return c.rows("SELECT * FROM bookings WHERE room=? AND status IN (?,?) AND start < ? AND \"end\" > ? ORDER BY start",
+                      (room, *ACTIVE, end, start))
 
 
 def intervals(room: str, frm: datetime, to: datetime) -> list[tuple[datetime, datetime]]:
@@ -343,14 +367,14 @@ def between(start: datetime, end: datetime, active_only=True):
 def due_reminders(now: datetime, before: timedelta):
     """Tasdiqlangan, hali eslatilmagan, boshlanishiga `before` dan kam qolgan bronlar."""
     with conn() as c:
-        return c.rows("SELECT * FROM bookings WHERE status='confirmed' AND reminded=0 AND start > ? AND start <= ?",
+        return c.rows("SELECT * FROM bookings WHERE status='confirmed' AND reminded=0 AND user_id<>0 AND start > ? AND start <= ?",
                       (now.isoformat(timespec="minutes"), (now + before).isoformat(timespec="minutes")))
 
 
 def due_reviews(now: datetime, after: timedelta):
     """Tugaganiga `after` bo'lgan (lekin 1 kundan oshmagan), baho so'ralmagan bronlar."""
     with conn() as c:
-        return c.rows("SELECT * FROM bookings WHERE status='confirmed' AND asked_review=0 AND \"end\" <= ? AND \"end\" > ?",
+        return c.rows("SELECT * FROM bookings WHERE status='confirmed' AND asked_review=0 AND user_id<>0 AND \"end\" <= ? AND \"end\" > ?",
                       ((now - after).isoformat(timespec="minutes"), (now - timedelta(days=1)).isoformat(timespec="minutes")))
 
 

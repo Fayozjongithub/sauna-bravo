@@ -278,6 +278,11 @@ def card(b, lang: str = "uz", for_admin: bool = False) -> str:
         pend = f" ({t(lang, 'insta_pending')})" if b["insta_status"] == "claimed" else ""
         lines.append(f"{t(lang, 'l_insta')}: −{b['discount']}%{pend}")
     lines.append(f"{t(lang, 'l_price')}: <b>{money(b['price'], lang)}</b>")
+    if for_admin and b["source"] == "block":
+        return (f"⛔ <b>Yopiq vaqt</b> — {rname(b['room'])}\n{nice_date(start)}, {start:%H:%M} – {end:%H:%M}\n"
+                f"Sabab: {escape(b['name'])}")
+    if for_admin and b["source"] == "admin":
+        lines.append("📞 Admin qo'shgan (telefon/joyida)")
     if for_admin:
         user = f" · @{b['username']}" if b["username"] else ""
         lines += [LINE, f"Mijoz: {escape(b['name'])}{user}", f"Telefon: <code>{escape(b['phone'])}</code>",
@@ -499,7 +504,79 @@ async def my_bookings(m: Message):
         return
     for b in rows:
         await m.answer(f"{card(b, lang)}\n{LINE}\n{status_text(b['status'], lang)}",
-                       reply_markup=ikb([[(t(lang, "cancel_booking"), f"ucancel:{b['id']}")]]))
+                       reply_markup=ikb([[(t(lang, "move_btn"), f"mv:{b['id']}")],
+                                         [(t(lang, "cancel_booking"), f"ucancel:{b['id']}")]]))
+    await m.answer(f"<i>{t(lang, 'rules', h=cfg.CHANGE_BEFORE_HOURS)}</i>")
+
+
+def can_change(b) -> bool:
+    """Mijoz bronni boshlanishiga CHANGE_BEFORE_HOURS soatdan ko'p qolgandagina o'zgartira oladi."""
+    return datetime.fromisoformat(b["start"]) - now() >= timedelta(hours=cfg.CHANGE_BEFORE_HOURS)
+
+
+def own_active(c: CallbackQuery, bid: int):
+    b = db.get(bid)
+    return b if b and b["user_id"] == c.from_user.id and b["status"] in db.ACTIVE else None
+
+
+@router.callback_query(F.data.startswith("mv:"))
+async def move_start(c: CallbackQuery):
+    lang = user_lang(c.from_user.id, c.from_user.language_code)
+    b = own_active(c, int(c.data.split(":")[1]))
+    if not b:
+        await c.answer(t(lang, "cannot_cancel"), show_alert=True)
+        return
+    if not can_change(b):
+        await c.answer(t(lang, "too_late", h=cfg.CHANGE_BEFORE_HOURS, phone=cfg.PHONE), show_alert=True)
+        return
+    days = []
+    for i in range(cfg.DAYS_AHEAD):
+        d = today0() + timedelta(days=i)
+        label = t(lang, "today") if i == 0 else t(lang, "tomorrow") if i == 1 else f"{d.day} {MONTHS[lang][d.month - 1][:3]}"
+        days.append((label, f"mvd:{b['id']}:{d:%Y%m%d}"))
+    rows = [days[i:i + 3] for i in range(0, len(days), 3)]
+    await c.message.answer(t(lang, "move_day", id=b["id"]), reply_markup=ikb(rows))
+    await c.answer()
+
+
+@router.callback_query(F.data.startswith("mvd:"))
+async def move_day(c: CallbackQuery):
+    lang = user_lang(c.from_user.id, c.from_user.language_code)
+    _, bid, ds = c.data.split(":")
+    b = own_active(c, int(bid))
+    if not b:
+        await c.answer(t(lang, "cannot_cancel"), show_alert=True)
+        return
+    day, h = datetime.strptime(ds, "%Y%m%d"), hours_of(b)
+    slots = [s for s, durs in day_slots(b["room"], b["gender"], day) if h in durs]
+    if not slots:
+        await c.answer(t(lang, "move_none"), show_alert=True)
+        return
+    btns = [(f"{fmt_min(s)}–{fmt_min(s + h * 60)}", f"mvt:{b['id']}:{ds}:{s}") for s in slots]
+    await c.message.edit_text(t(lang, "move_time", date=nice_date(day, lang), h=t(lang, "hours_n", n=h)),
+                              reply_markup=ikb([btns[i:i + 3] for i in range(0, len(btns), 3)]))
+    await c.answer()
+
+
+@router.callback_query(F.data.startswith("mvt:"))
+async def move_time(c: CallbackQuery, bot: Bot):
+    lang = user_lang(c.from_user.id, c.from_user.language_code)
+    _, bid, ds, s = c.data.split(":")
+    b = own_active(c, int(bid))
+    if not b or not can_change(b):
+        await c.answer(t(lang, "too_late", h=cfg.CHANGE_BEFORE_HOURS, phone=cfg.PHONE), show_alert=True)
+        return
+    old = f"{datetime.fromisoformat(b['start']):%d.%m %H:%M}"
+    start = datetime.strptime(ds, "%Y%m%d") + timedelta(minutes=int(s))
+    end = start + timedelta(hours=hours_of(b))
+    if start <= now() or not db.move_if_free(b["id"], start.isoformat(timespec="minutes"), end.isoformat(timespec="minutes")):
+        await c.answer(t(lang, "move_fail"), show_alert=True)
+        return
+    b = db.get(b["id"])
+    await c.message.edit_text(t(lang, "moved") + "\n\n" + card(b, lang))
+    await notify_admins(bot, f"🔁 <b>Mijoz bronni ko'chirdi №{b['id']}</b> (oldin: {old})\n\n{card(b, for_admin=True)}",
+                        admin_markup(b))
+    await c.answer()
 
 
 @router.message(F.text.in_(all_texts("btn_book")))
@@ -519,6 +596,9 @@ async def user_cancel(c: CallbackQuery, bot: Bot):
     b = db.get(int(c.data.split(":")[1]))
     if not b or b["user_id"] != c.from_user.id or b["status"] not in db.ACTIVE:
         await c.answer(t(lang, "cannot_cancel"), show_alert=True)
+        return
+    if not can_change(b):
+        await c.answer(t(lang, "too_late", h=cfg.CHANGE_BEFORE_HOURS, phone=cfg.PHONE), show_alert=True)
         return
     db.set_status(b["id"], "cancelled")
     b = db.get(b["id"])
@@ -811,6 +891,7 @@ def booking_json(b, lang: str = "uz") -> dict:
         "date": f"{s:%Y-%m-%d}", "date_text": nice_date(s, lang), "time": f"{s:%H:%M} – {e:%H:%M}",
         "people": b["people"], "price": b["price"], "discount": b["discount"] or 0, "name": b["name"],
         "phone": b["phone"], "username": b["username"], "instagram": b["instagram"], "insta_status": b["insta_status"],
+        "source": b["source"] or "client",
     }
 
 
@@ -921,7 +1002,8 @@ def make_web_app(bot: Bot) -> web.Application:
         if not b:
             return err(err_t("taken_now", lang), 409)
         await tell_user(bot, b, t(lang, "received", name=escape(name), id=b["id"]) + "\n\n" + card(b, lang)
-                        + f"\n{LINE}\n" + breakdown(room, hours, people, b["discount"] or 0, lang), main_menu(lang))
+                        + f"\n{LINE}\n" + breakdown(room, hours, people, b["discount"] or 0, lang)
+                        + f"\n\n<i>{t(lang, 'rules', h=cfg.CHANGE_BEFORE_HOURS)}</i>", main_menu(lang))
         return web.json_response({"booking": booking_json(b, lang)})
 
     async def api_me(req):
@@ -972,6 +1054,84 @@ def make_web_app(bot: Bot) -> web.Application:
             return err("Instagram allaqachon tekshirilgan", 409)
         return web.json_response({"booking": booking_json(b)})
 
+    def parse_day(s: str):
+        try:
+            day = datetime.strptime(str(s), "%Y-%m-%d")
+        except ValueError:
+            return None
+        return day if 0 <= (day - today0()).days <= cfg.ADMIN_DAYS_AHEAD else None
+
+    async def api_admin_add(req):
+        """Telefon orqali / joyida kelgan bronni admin qo'shadi — darhol tasdiqlangan."""
+        d, user = await admin_only(req)
+        if not user:
+            return err("Ruxsat yo'q", 403)
+        room = d.get("room")
+        if room not in cfg.ROOMS:
+            return err("Joy tanlanmagan")
+        gender = d.get("gender") if d.get("gender") in cfg.GENDERS else "erkak"
+        day = parse_day(d.get("date"))
+        try:
+            start_min, hours, people = int(d["start"]), int(d["hours"]), int(d["people"])
+        except Exception:
+            return err("Ma'lumotlar to'liq emas")
+        if not day or not 1 <= people <= cfg.ROOMS[room]["capacity"]:
+            return err("Sana yoki kishi soni noto'g'ri")
+        if hours not in dict(day_slots(room, gender, day)).get(start_min, []):
+            return err("Bu vaqt band yoki seansga to'g'ri kelmaydi", 409)
+        name = str(d.get("name") or "").strip()[:60] or "Mijoz"
+        phone = str(d.get("phone") or "").strip()[:30] or "—"
+        start = day + timedelta(minutes=start_min)
+        _, price = price_for(room, hours, people, 0)
+        bid = db.add_if_free(user_id=0, username=None, name=name, phone=phone, room=room, gender=gender,
+                             start=start.isoformat(timespec="minutes"),
+                             end=(start + timedelta(hours=hours)).isoformat(timespec="minutes"),
+                             people=people, price=price, created=now().isoformat(timespec="minutes"),
+                             status="confirmed", source="admin", lang="uz")
+        if not bid:
+            return err("Bu vaqtni hozirgina boshqa mehmon band qildi", 409)
+        b = db.get(bid)
+        await notify_admins(bot, f"📞 <b>Admin bron qo'shdi №{bid}</b> · {escape(user.get('first_name', ''))}\n\n{card(b, for_admin=True)}")
+        return web.json_response({"booking": booking_json(b)})
+
+    async def api_admin_block(req):
+        """Vaqtni yopish (ta'mir, bayram...). Ichida faol bron bo'lsa — yopilmaydi, ro'yxati qaytadi."""
+        d, user = await admin_only(req)
+        if not user:
+            return err("Ruxsat yo'q", 403)
+        rooms = list(cfg.ROOMS) if d.get("room") == "all" else [d.get("room")]
+        if any(r not in cfg.ROOMS for r in rooms):
+            return err("Joy tanlanmagan")
+        day = parse_day(d.get("date"))
+        try:
+            a, z = int(d.get("from", 0)), int(d.get("to", 26 * 60))
+        except Exception:
+            return err("Vaqt noto'g'ri")
+        if not day or not 0 <= a < z <= 30 * 60:
+            return err("Sana yoki vaqt noto'g'ri")
+        s, e = (day + timedelta(minutes=a)).isoformat(timespec="minutes"), (day + timedelta(minutes=z)).isoformat(timespec="minutes")
+        busy = [b for r in rooms for b in db.clashes(r, s, e)]
+        if busy:
+            lst = "; ".join(f"№{b['id']} {datetime.fromisoformat(b['start']):%H:%M} {b['name']}" for b in busy[:5])
+            return err(f"Bu oraliqda bronlar bor: {lst}. Avval ularni hal qiling.", 409)
+        reason = str(d.get("reason") or "").strip()[:60] or "Yopiq"
+        ids = [db.add_if_free(user_id=0, username=None, name=reason, phone="—", room=r, start=s, end=e, people=0,
+                              price=0, created=now().isoformat(timespec="minutes"), status="confirmed", source="block")
+               for r in rooms]
+        await notify_admins(bot, f"⛔ <b>Vaqt yopildi</b> · {escape(user.get('first_name', ''))}\n"
+                                 f"{', '.join(rname(r) for r in rooms)}\n{nice_date(day)}, {fmt_min(a)} – {fmt_min(z)}\nSabab: {escape(reason)}")
+        return web.json_response({"ok": True, "ids": ids})
+
+    async def api_admin_unblock(req):
+        d, user = await admin_only(req)
+        if not user:
+            return err("Ruxsat yo'q", 403)
+        b = db.get(int(d.get("id", 0)))
+        if not b or b["source"] not in ("block", "admin") or b["status"] not in db.ACTIVE:
+            return err("Topilmadi")
+        db.set_status(b["id"], "cancelled")
+        return web.json_response({"ok": True})
+
     async def api_admins(req):
         _, user = await admin_only(req, owner=True)
         if not user:
@@ -1009,6 +1169,9 @@ def make_web_app(bot: Bot) -> web.Application:
     app.router.add_post("/api/admin/list", api_admin_list)
     app.router.add_post("/api/admin/decide", api_admin_decide)
     app.router.add_post("/api/admin/insta", api_admin_insta)
+    app.router.add_post("/api/admin/add", api_admin_add)
+    app.router.add_post("/api/admin/block", api_admin_block)
+    app.router.add_post("/api/admin/unblock", api_admin_unblock)
     app.router.add_post("/api/admin/admins", api_admins)
     app.router.add_post("/api/admin/invite", api_invite)
     app.router.add_post("/api/admin/remove", api_remove)

@@ -280,6 +280,10 @@
   .bk .who a{color:var(--accent);text-decoration:none;white-space:nowrap}
   .bk .ig{margin-top:10px;font-size:13px;color:var(--muted)}
   .bk .ig a{color:var(--accent)}
+  .asel{width:100%;height:44px;border:0;border-bottom:1px solid var(--line2);background:transparent;color:var(--text);font:inherit;font-size:16px;outline:none}
+  .asel option{background:var(--surface);color:var(--text)}
+  .admin input[type=date],.admin input[type=number]{color-scheme:dark}
+  .ahint{color:var(--muted);font-size:13px;margin:0 0 16px}
   .bk .acts{display:flex;gap:8px;margin-top:12px}
   .bk .acts button{flex:1;height:42px;border-radius:12px;border:1px solid var(--line2);font-size:14px}
   .bk .acts .yes{background:var(--text);color:var(--bg);border-color:var(--text)}
@@ -467,7 +471,7 @@ function makeSteam(canvas, opt){
 
 /* ============ TARJIMALAR ============ */
 const I18N = {
-  uz:{ photos:"Suratlar", map:"Xaritada ochish", welcome:"Xush kelibsiz", info:"To'liq ma'lumot", info_sub:"Narxga nimalar kiradi, vaqtlar, narxlar", book:"Joy band qilish",
+  uz:{ rules:"Bronni boshlanishidan 2 soat oldingacha bepul bekor qilish yoki boshqa vaqtga ko'chirish mumkin.", photos:"Suratlar", map:"Xaritada ochish", welcome:"Xush kelibsiz", info:"To'liq ma'lumot", info_sub:"Narxga nimalar kiradi, vaqtlar, narxlar", book:"Joy band qilish",
     included:"Narxga kiradi", i_rooms:"Narxlar va vaqtlar", i_contact:"Manzil va aloqa", i_insta:"Instagram'ga obuna bo'lsangiz — {d}% chegirma",
     lead:"Sauna va basseyn", who:"Kim uchun band qilasiz?", staff:"Xodimlar uchun", back:"Orqaga", change:"o'zgartirish",
     bookings:"Bronlar", s_room:"Joy", s_day:"Kun", s_dur:"Davomiylik", s_time:"Boshlanish vaqti", s_guests:"Mehmonlar", s_contact:"Aloqa",
@@ -487,7 +491,7 @@ const I18N = {
     k_room:"Joy", k_date:"Sana", k_time:"Vaqt", k_guests:"Mehmonlar", k_calc:"Hisob", k_contact:"Aloqa", total:"Jami", sending:"Yuborilmoqda…",
     name_req:"Ismingizni yozing", phone_req:"Telefon raqamini to'liq yozing", thanks:"Rahmat, {n}",
     done_p:"Bron qabul qilindi. Administrator tasdiqlagach, Telegram'da xabar olasiz.", no:"№", net:"Server bilan aloqa yo'q", slots_err:"Vaqtlarni yuklab bo'lmadi", cur:"so'm" },
-  ru:{ photos:"Фото", map:"Открыть на карте", welcome:"Добро пожаловать", info:"Полная информация", info_sub:"Что входит в стоимость, время, цены", book:"Забронировать",
+  ru:{ rules:"Бронь можно бесплатно отменить или перенести не позднее чем за 2 ч до начала.", photos:"Фото", map:"Открыть на карте", welcome:"Добро пожаловать", info:"Полная информация", info_sub:"Что входит в стоимость, время, цены", book:"Забронировать",
     included:"В стоимость входит", i_rooms:"Цены и время", i_contact:"Адрес и контакты", i_insta:"Подписка на Instagram — скидка {d}%",
     lead:"Сауна и бассейн", who:"Для кого бронируете?", staff:"Для сотрудников", back:"Назад", change:"изменить",
     bookings:"Брони", s_room:"Зал", s_day:"День", s_dur:"Длительность", s_time:"Время начала", s_guests:"Гости", s_contact:"Контакты",
@@ -507,7 +511,7 @@ const I18N = {
     k_room:"Зал", k_date:"Дата", k_time:"Время", k_guests:"Гости", k_calc:"Расчёт", k_contact:"Контакты", total:"Итого", sending:"Отправка…",
     name_req:"Укажите имя", phone_req:"Укажите полный номер телефона", thanks:"Спасибо, {n}",
     done_p:"Бронь принята. Когда администратор подтвердит, вы получите сообщение в Telegram.", no:"№", net:"Нет связи с сервером", slots_err:"Не удалось загрузить время", cur:"сум" },
-  en:{ photos:"Photos", map:"Open map", welcome:"Welcome", info:"Full information", info_sub:"What's included, hours, prices", book:"Book now",
+  en:{ rules:"You can cancel or move a booking for free up to 2 h before it starts.", photos:"Photos", map:"Open map", welcome:"Welcome", info:"Full information", info_sub:"What's included, hours, prices", book:"Book now",
     included:"Included in the price", i_rooms:"Prices & hours", i_contact:"Address & contacts", i_insta:"Follow us on Instagram — {d}% off",
     lead:"Sauna & pool", who:"Who are you booking for?", staff:"Staff only", back:"Back", change:"change",
     bookings:"Bookings", s_room:"Room", s_day:"Day", s_dur:"Duration", s_time:"Start time", s_guests:"Guests", s_contact:"Contact",
@@ -831,7 +835,7 @@ $("go").onclick=async()=>{
   if(disc) rows.push(["Instagram",`−${disc}% (−${money(base*disc/100)})`]);
   rows.push([L("k_contact"),`${esc(name)}, +${phone}`]);
   $("review").innerHTML = rows.map(([k,v])=>`<div class="kv"><span>${k}</span><b>${v}</b></div>`).join("")
-    + `<div class="kv total"><span>${L("total")}</span><b>${money(base*(100-disc)/100)}</b></div>`;
+    + `<div class="kv total"><span>${L("total")}</span><b>${money(base*(100-disc)/100)}</b></div><p class="hint">${L("rules")}</p>`;
   haptic(); sheet(true);
 };
 $("confirmBtn").onclick=async()=>{
@@ -885,6 +889,8 @@ function tabsHtml(){
   return `<div class="tabs"><button data-t="pending" class="${A.tab==="pending"?"sel":""}">Kutilmoqda · ${pend}</button>
     <button data-t="insta" class="${A.tab==="insta"?"sel":""}">Instagram · ${ig}</button>
     <button data-t="all" class="${A.tab==="all"?"sel":""}">Hammasi · ${A.list.length}</button>
+    <button data-t="add" class="${A.tab==="add"?"sel":""}">+ Bron qo'shish</button>
+    <button data-t="block" class="${A.tab==="block"?"sel":""}">⛔ Vaqtni yopish</button>
     ${A.owner?`<button data-t="admins" class="${A.tab==="admins"?"sel":""}">Adminlar · ${A.admins.length}</button>`:""}</div>`;
 }
 function bindTabs(){ document.querySelectorAll(".tabs button").forEach(x=>x.onclick=()=>{ A.tab=x.dataset.t; renderAdmin(); }); }
@@ -910,14 +916,81 @@ function renderAdmins(){
     }catch(e){ toast(e.message); }
   };
 }
+/* --- admin: telefon orqali kelgan bronni qo'shish --- */
+const dayISO = off => { const d=new Date(C.today+"T00:00"); d.setDate(d.getDate()+off); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
+const sel = (id, opts, v) => `<select id="${id}" class="asel">${opts.map(([k,l])=>`<option value="${k}" ${k==v?"selected":""}>${l}</option>`).join("")}</select>`;
+const F = { room:"klassik", gender:"erkak", date:null, hours:2, start:null, slots:[] };
+function renderAdd(){
+  F.date = F.date || C.today;
+  const r=C.rooms[F.room];
+  let html=tabsHtml()+`<p class="ahint">Telefon orqali yoki joyida kelgan mijozni qo'shing — vaqt darhol band bo'ladi va saytda bo'sh ko'rinmaydi.</p>
+    <label class="field"><span>Joy</span>${sel("fRoom",Object.keys(C.rooms).map(k=>[k,tr(C.rooms[k].name)]),F.room)}</label>
+    ${r.mixed?"":`<label class="field"><span>Seans</span>${sel("fGender",[["erkak","Erkaklar"],["ayol","Ayollar"]],F.gender)}</label>`}
+    <label class="field"><span>Sana</span><input id="fDate" type="date" value="${F.date}" min="${C.today}" max="${dayISO(60)}"></label>
+    <label class="field"><span>Davomiylik</span>${sel("fHours",C.durations.map(d=>[d,d+" soat"]),F.hours)}</label>
+    <label class="field"><span>Boshlanish</span><select id="fStart" class="asel"><option>Yuklanmoqda…</option></select></label>
+    <label class="field"><span>Kishi soni</span><input id="fPeople" type="number" min="1" max="${r.capacity}" value="2"></label>
+    <label class="field"><span>Mijoz ismi</span><input id="fName" placeholder="Ism"></label>
+    <label class="field"><span>Telefon</span><input id="fPhone" type="tel" placeholder="+998 …"></label>
+    <div class="ahint" id="fPrice"></div>
+    <button class="go" id="fSave" style="width:100%">Bronni qo'shish</button>`;
+  $("aBody").innerHTML=html; bindTabs();
+  const reload=()=>{ F.room=$("fRoom").value; F.gender=$("fGender")?.value||"erkak"; F.date=$("fDate").value; F.hours=+$("fHours").value; renderAdd(); };
+  ["fRoom","fGender","fDate","fHours"].forEach(id=>$(id)&&($(id).onchange=reload));
+  const price=()=>{ const p=Math.max(1,+$("fPeople").value||1); $("fPrice").textContent="Narx: "+fmtUZ(priceOf(F.room,F.hours,p)); };
+  $("fPeople").oninput=price; price();
+  api(`slots?room=${F.room}&gender=${F.gender}&date=${F.date}`).then(j=>{
+    const ok=j.slots.filter(s=>s.durations.includes(F.hours));
+    $("fStart").innerHTML = ok.length ? ok.map(s=>`<option value="${s.start}">${hhmm(s.start)} – ${hhmm(s.start+F.hours*60)}</option>`).join("") : `<option value="">Bo'sh vaqt yo'q</option>`;
+  }).catch(()=>{ $("fStart").innerHTML=`<option value="">Xatolik</option>`; });
+  $("fSave").onclick=async()=>{
+    if(!$("fStart").value){ toast("Boshlanish vaqtini tanlang"); return; }
+    const b=$("fSave"); b.disabled=true;
+    try{ await api("admin/add",{initData,room:F.room,gender:F.gender,date:F.date,start:+$("fStart").value,hours:F.hours,
+          people:+$("fPeople").value,name:$("fName").value,phone:$("fPhone").value});
+      toast("Bron qo'shildi va tasdiqlandi"); A.tab="all"; loadAdmin(); }
+    catch(e){ toast(e.message); b.disabled=false; }
+  };
+}
+
+/* --- admin: vaqtni yopish (ta'mir, bayram, yopiq kun) --- */
+function renderBlock(){
+  const times=[]; for(let m=0;m<=26*60;m+=30) times.push([m,hhmm(m)+(m>=24*60?" (ertasi)":"")]);
+  let html=tabsHtml()+`<p class="ahint">Yopilgan vaqtga mijozlar bron qila olmaydi. Ichida faol bron bo'lsa, avval uni hal qiling.</p>
+    <label class="field"><span>Joy</span>${sel("bRoom",[["all","Hammasi"],...Object.keys(C.rooms).map(k=>[k,tr(C.rooms[k].name)])],"all")}</label>
+    <label class="field"><span>Sana</span><input id="bDate" type="date" value="${C.today}" min="${C.today}" max="${dayISO(60)}"></label>
+    <label class="field" style="display:flex;align-items:center;gap:10px"><input id="bAll" type="checkbox" checked style="width:20px;height:20px"> <span style="margin:0">Butun kun</span></label>
+    <div id="bRange" style="display:none"><label class="field"><span>Dan</span>${sel("bFrom",times,8*60)}</label>
+      <label class="field"><span>Gacha</span>${sel("bTo",times,12*60)}</label></div>
+    <label class="field"><span>Sabab</span><input id="bReason" placeholder="Masalan: ta'mirlash"></label>
+    <button class="go" id="bSave" style="width:100%">Vaqtni yopish</button>`;
+  $("aBody").innerHTML=html; bindTabs();
+  $("bAll").onchange=()=>$("bRange").style.display=$("bAll").checked?"none":"block";
+  $("bSave").onclick=async()=>{
+    const all=$("bAll").checked, b=$("bSave"); b.disabled=true;
+    try{ await api("admin/block",{initData,room:$("bRoom").value,date:$("bDate").value,from:all?0:+$("bFrom").value,
+          to:all?26*60:+$("bTo").value,reason:$("bReason").value});
+      toast("Vaqt yopildi"); A.tab="all"; loadAdmin(); }
+    catch(e){ toast(e.message); b.disabled=false; }
+  };
+}
+
 function renderAdmin(){
   if(A.tab==="admins") return renderAdmins();
+  if(A.tab==="add") return renderAdd();
+  if(A.tab==="block") return renderBlock();
   const list = A.tab==="pending" ? A.list.filter(b=>b.status==="pending") : A.tab==="insta" ? A.list.filter(b=>b.insta_status==="claimed") : A.list;
   let html=tabsHtml();
   if(!list.length) html+=`<div class="empty">Bu yerda hozircha hech narsa yo'q.</div>`;
   let last="";
   for(const b of list){
     if(b.date!==last){ html+=`<div class="dgroup">${b.date_text}</div>`; last=b.date; }
+    if(b.source==="block"){
+      html+=`<div class="bk" style="border-style:dashed"><div class="top"><div><div class="tm">⛔ ${b.time}</div>
+        <div class="meta">${esc(b.room)} · Yopiq · ${esc(b.name)}</div></div>
+        <button class="st" data-unblock="${b.id}">Ochish</button></div></div>`;
+      continue;
+    }
     const h=(b.instagram||"").replace(/^@/,"");
     const igLine = b.instagram ? `<div class="ig">Instagram: <a href="https://www.instagram.com/${esc(h)}/" target="_blank">${esc(b.instagram)}</a> — ${
       b.insta_status==="claimed"?"⏳ tekshirish kerak":b.insta_status==="verified"?"✅ tasdiqlangan":"❌ obuna yo'q"}</div>` : "";
@@ -937,6 +1010,10 @@ function renderAdmin(){
     x.disabled=true;
     try{ const j=await api("admin/decide",{initData,id:+x.dataset.id,action:x.dataset.a}); toast(x.dataset.a==="ok"?"Tasdiqlandi — mijozga xabar yuborildi":"Rad etildi — mijozga xabar yuborildi"); upd(j.booking); }
     catch(e){ toast(e.message); loadAdmin(); }
+  });
+  document.querySelectorAll("[data-unblock]").forEach(x=>x.onclick=async()=>{
+    if(!confirm("Bu vaqtni ochasizmi?")) return;
+    try{ await api("admin/unblock",{initData,id:+x.dataset.unblock}); toast("Vaqt ochildi"); loadAdmin(); }catch(e){ toast(e.message); }
   });
   document.querySelectorAll("[data-ig]").forEach(x=>x.onclick=async()=>{
     x.disabled=true;

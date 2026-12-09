@@ -124,4 +124,6 @@ DATA_DIR = os.getenv("DATA_DIR", "")  # bo'sh = bot papkasi; serverda doimiy dis
 # /start dagi surat (namuna). O'z suratingizni assets/welcome_photo.jpg qilib qo'ysangiz, o'sha chiqadi.
 WELCOME_PHOTO_URL = "https://images.unsplash.com/photo-1770573319864-b3513c899089?auto=format&fit=crop&w=1280&h=720&q=75"
 REMIND_BEFORE_HOURS = 2  # tasdiqlangan mijozga necha soat oldin eslatma
+CHANGE_BEFORE_HOURS = 2  # mijoz bronni boshlanishiga shuncha soatdan ko'p qolganda bekor qila / ko'chira oladi
+ADMIN_DAYS_AHEAD = 60    # admin necha kun oldinga bron qo'sha / vaqt yopa oladi
 TIMEZONE = "Asia/Tashkent"

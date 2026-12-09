@@ -838,7 +838,8 @@ def make_web_app(bot: Bot) -> web.Application:
             rooms[k] = {"name": r["name"], "desc": r["desc"], "pricing": r["pricing"], "price_2h": r["price_2h"],
                         "capacity": r["capacity"], "schedule": sched, "mixed": is_mixed(k),
                         "included_people": r.get("included_people"), "extra_person": r.get("extra_person", 0),
-                        "photo": f"photos/{k}/{photos[0].name}" if photos else None}
+                        "photo": f"photos/{k}/{photos[0].name}" if photos else None,
+                        "photos": [f"photos/{k}/{p.name}" for p in photos]}
         return web.json_response({
             "included": cfg.INCLUDED, "address": cfg.ADDRESS, "map": getattr(cfg, "MAP_URL", ""),
             "gallery": [f"gallery/{p.name}" for p in sorted((ASSETS / "gallery").glob("*.jpg"))],

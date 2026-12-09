@@ -155,6 +155,10 @@
   .room .ph{position:relative;height:184px;border-radius:14px;overflow:hidden;background:var(--surface);outline:1px solid transparent;outline-offset:3px;transition:outline-color .25s}
   .room .ph img{width:100%;height:100%;object-fit:cover}
   .room.sel .ph{outline-color:var(--text)}
+  .room .album{position:absolute;right:12px;bottom:12px;z-index:2;font-size:13px;padding:6px 11px;border-radius:20px;
+    background:rgba(13,12,11,.65);backdrop-filter:blur(8px);border:1px solid var(--line2);animation:pulse 2.6s ease-in-out infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(207,165,123,.0)}50%{box-shadow:0 0 0 6px rgba(207,165,123,.18)}}
+  .room .ph img{transition:transform .6s ease} .room.sel .ph img{transform:scale(1.04)}
   .room .tag{position:absolute;left:12px;top:12px;font-size:12px;padding:5px 10px;border-radius:20px;background:rgba(13,12,11,.6);backdrop-filter:blur(8px)}
   .room .row{display:flex;align-items:flex-start;gap:12px;margin-top:12px}
   .room .info{flex:1;min-width:0}
@@ -609,13 +613,15 @@ setInterval(()=>{
   const w=g.querySelector("button")?.offsetWidth+8; if(!w) return;
   const next=(galIdx()+1)%C.gallery.length; g.scrollTo({left:next*w,behavior:"smooth"});
 },3500);
-function openLb(i){
-  const t=$("lbTrack"); t.innerHTML=C.gallery.map(s=>`<div><img src="${s}" alt=""></div>`).join("");
+let LB=[];
+function openLb(i, list){
+  LB = list || C.gallery;
+  const t=$("lbTrack"); t.innerHTML=LB.map(s=>`<div><img src="${s}" alt=""></div>`).join("");
   $("lb").classList.add("show"); haptic(); syncBack();
   requestAnimationFrame(()=>{ t.scrollLeft=i*t.clientWidth; lbCount(); });
 }
 const lbCount=()=>{ const t=$("lbTrack"), i=Math.round(t.scrollLeft/t.clientWidth);
-  $("lbCount").textContent=`${i+1} / ${C.gallery.length}`;
+  $("lbCount").textContent=`${i+1} / ${LB.length}`;
   [...t.children].forEach((d,k)=>d.classList.toggle("off",k!==i)); };
 $("lbTrack").addEventListener("scroll",lbCount,{passive:true});
 function closeLb(){ $("lb").classList.remove("show"); syncBack(); }
@@ -698,11 +704,12 @@ function renderRooms(){
   $("rooms").innerHTML = Object.entries(C.rooms).map(([k,r])=>{
     const w = win(k,S.gender);
     return `<button class="room ${S.room===k?"sel":""}" data-k="${k}">
-      <div class="ph"><img loading="lazy" src="${r.photo||STOCK[k]}" alt=""><span class="tag">${r.mixed?L("any_time"):L("g_time",{g:L("genders")[S.gender]})} · ${hhmm(w[0])}–${hhmm(w[1])}</span></div>
+      <div class="ph"><img loading="lazy" src="${r.photo||STOCK[k]}" alt="">${(r.photos||[]).length>1?`<span class="album" data-album="${k}">📷 ${r.photos.length}</span>`:""}<span class="tag">${r.mixed?L("any_time"):L("g_time",{g:L("genders")[S.gender]})} · ${hhmm(w[0])}–${hhmm(w[1])}</span></div>
       <div class="row"><span class="rad"></span>
         <span class="info"><span class="name">${esc(tr(r.name))}</span><span class="desc">${r.pricing==="per_person"?L("per_person"):(r.included_people?L("flat_note",{n:r.included_people}):L("whole"))}</span></span>
         <span class="price"><b>${money(r.price_2h)}</b><small>${L("h2")}</small></span></div>
     </button>`;}).join("");
+  document.querySelectorAll("[data-album]").forEach(a=>a.onclick=e=>{ e.stopPropagation(); openLb(0, C.rooms[a.dataset.album].photos); });
   document.querySelectorAll(".room").forEach(b=>b.onclick=()=>{ S.room=b.dataset.k; S.start=null; haptic();
     S.ppl=Math.min(S.ppl,C.rooms[S.room].capacity); renderRooms(); loadSlots(); });
 }

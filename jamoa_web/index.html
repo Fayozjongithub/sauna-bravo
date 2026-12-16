@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Bravo jamoasi</title>
+<meta name="theme-color" content="#1d110d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6efe7,#160e0b);--panel:light-dark(#fffaf4,#221612);--line:light-dark(#e6d6c6,#3a2620);--ink:light-dark(#2a1a14,#f5e9df);--mute:light-dark(#7a6358,#b39a8c);--acc:#ff5a2b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;height:100dvh;background:var(--bg);color:var(--ink);font:16px/1.5 Onest,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+button{font:inherit;cursor:pointer;border:0;color:inherit;background:none}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{flex:none;background:#1d110d;color:#f7e8dc;padding:12px 14px 10px;background-image:radial-gradient(120% 140% at 85% 0%,#7a2a12 0%,#3a170c 45%,#1d110d 80%)}
+.top{max-width:900px;margin:0 auto;display:flex;align-items:center;gap:8px}
+h1{font-size:clamp(22px,5vw,32px);line-height:1.05;margin:0;font-weight:800;flex:1}
+h1 small{display:block;font-size:13px;font-weight:400;color:#e5b9a2;margin-top:4px}
+.tog{font-size:14px;padding:8px 12px;border-radius:999px;background:#ffffff1a;color:#f7e8dc;min-height:40px;white-space:nowrap}
+.tog[aria-pressed=true]{background:var(--acc);color:#fff}
+.team{max-width:900px;margin:10px auto 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.ag{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px;border-radius:14px;background:#ffffff10;border:2px solid transparent;color:#f7e8dc;min-height:44px}
+.ag[aria-pressed=true]{border-color:var(--c);background:#ffffff1f}
+.av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:18px;background:var(--c);color:#fff;position:relative;flex:none}
+.ag.talk .av::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:3px solid var(--c);animation:p 1s infinite}
+@keyframes p{0%{transform:scale(.9);opacity:1}100%{transform:scale(1.25);opacity:0}}
+.ag b{font-size:13px}.ag span{font-size:11px;color:#d9b4a2;text-align:center;line-height:1.2}
+main{flex:1;overflow-y:auto;padding:14px;-webkit-overflow-scrolling:touch}
+#log{max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.m{display:flex;gap:8px;align-items:flex-start;max-width:94%}
+.m.me{align-self:flex-end;flex-direction:row-reverse}
+.m .av{width:32px;height:32px;font-size:13px}
+.bub{background:var(--panel);border:1px solid var(--line);padding:10px 14px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.me .bub{background:var(--acc);color:#fff;border-color:var(--acc)}
+.who{font-size:13px;color:var(--mute);margin-bottom:3px;display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.who button{font-size:13px;color:var(--acc);padding:4px 8px;border-radius:8px;border:1px solid var(--line);min-height:30px}
+.src{font-size:13px;margin-top:6px;display:flex;flex-wrap:wrap;gap:6px}
+.src a{color:var(--acc)}
+.att{font-size:13px;opacity:.85;margin-top:4px}
+.empty{color:var(--mute);text-align:center;padding:24px 10px;max-width:560px;margin:0 auto}
+.empty b{color:var(--ink)}
+footer{flex:none;border-top:1px solid var(--line);background:var(--panel);padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
+.chips{max-width:900px;margin:0 auto 6px;display:flex;gap:6px;flex-wrap:wrap}
+.chips:empty{display:none}
+.chip{font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:4px 6px 4px 10px;display:flex;align-items:center;gap:4px}
+.chip button{width:26px;height:26px;border-radius:50%;color:var(--mute)}
+.bar{max-width:900px;margin:0 auto;display:flex;gap:8px;align-items:flex-end}
+textarea{flex:1;resize:none;font:16px/1.4 Onest,system-ui,sans-serif;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);max-height:140px;min-height:48px}
+.ic{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--bg);border:1px solid var(--line)}
+.mic{width:56px;height:56px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;flex:none;box-shadow:0 4px 14px #ff5a2b55}
+.mic.on{background:#d61f1f;animation:p2 1.2s infinite}
+@keyframes p2{50%{box-shadow:0 0 0 12px #d61f1f22}}
+.send{height:48px;padding:0 14px;border-radius:14px;background:var(--ink);color:var(--bg);font-weight:700;flex:none}
+.st{max-width:900px;margin:6px auto 0;font-size:13px;color:var(--mute);min-height:18px}
+#lock{position:fixed;inset:0;z-index:9;display:grid;place-items:center;padding:20px;background:#160e0b;background-image:radial-gradient(90% 70% at 50% 20%,#7a2a12,#160e0b 70%);color:#f7e8dc}
+#lock form{width:min(360px,100%);text-align:center}
+#lock h2{font-size:34px;line-height:1.05;margin:0 0 8px}
+#lock p{color:#e5b9a2;margin:0 0 20px}
+#lock input{width:100%;font:18px Onest,sans-serif;padding:14px;border-radius:14px;border:2px solid #ffffff33;background:#ffffff12;color:#fff;text-align:center}
+#lock button{margin-top:12px;width:100%;height:52px;border-radius:14px;background:var(--acc);color:#fff;font-weight:800;font-size:17px}
+#err{color:#ffb199;min-height:22px;margin-top:10px}
+.flames{display:flex;justify-content:center;gap:6px;margin-bottom:18px}
+.flames i{width:14px;height:30px;border-radius:50% 50% 40% 40%;background:linear-gradient(#ffd27a,#ff5a2b);animation:f 1.4s infinite ease-in-out}
+.flames i:nth-child(2){height:42px;animation-delay:.2s}.flames i:nth-child(3){animation-delay:.4s}
+@keyframes f{50%{transform:scaleY(.8) translateY(3px)}}
+#doc{position:fixed;left:-10000px;top:0;width:760px;background:#fff;color:#1a1a1a;font:14px/1.55 Onest,Arial,sans-serif;padding:0}
+#doc .hd{border-bottom:3px solid #ff5a2b;padding-bottom:10px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-end}
+#doc .hd b{font-size:22px}#doc .hd span{color:#666;font-size:12px}
+#doc h1,#doc h2,#doc h3{line-height:1.2;margin:16px 0 6px;color:#3a170c}
+#doc h1{font-size:22px}#doc h2{font-size:18px}#doc h3{font-size:15px}
+#doc p{margin:6px 0}#doc ul,#doc ol{margin:6px 0;padding-left:22px}
+#doc table{border-collapse:collapse;width:100%;margin:8px 0;font-size:12.5px}
+#doc td,#doc th{border:1px solid #ccc;padding:5px 7px;text-align:left;vertical-align:top}
+#doc th{background:#fbe6dc}
+#doc tr,#doc li,#doc p{page-break-inside:avoid}
+@media(max-width:520px){.ag span,h1 small{display:none}.av{width:38px;height:38px;font-size:16px}.send{padding:0 12px}.tog{padding:8px 10px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div id="lock">
+  <form id="lf" autocomplete="off">
+    <div class="flames" aria-hidden="true"><i></i><i></i><i></i></div>
+    <h2>Bravo jamoasi</h2>
+    <p>Yig'ilishga kirish uchun parolni yozing</p>
+    <input id="pw" type="password" aria-label="Parol" placeholder="Parol" autocomplete="off">
+    <button type="submit">Kirish</button>
+    <div id="err" role="alert"></div>
+  </form>
+</div>
+
+<header>
+  <div class="top">
+    <h1>Bravo jamoasi<small>Ismini aytib chaqiring: "Malika, ssenariy yozib PDF qil"</small></h1>
+    <button class="tog" id="langTog" aria-label="Til">UZ</button>
+    <button class="tog" id="voiceTog" aria-pressed="true" aria-label="Ovozli javob">🔊</button>
+    <button class="tog" id="clr">Tozalash</button>
+  </div>
+  <div class="team" id="team"></div>
+</header>
+
+<main><div id="log"></div></main>
+
+<footer>
+  <div class="chips" id="chips"></div>
+  <div class="bar">
+    <button class="ic" id="attach" aria-label="Rasm yoki fayl qo'shish" title="Rasm yoki fayl (skrinshot, CSV, TXT)">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.5 12.6 21a5.5 5.5 0 0 1-7.8-7.8l9-9a3.7 3.7 0 0 1 5.2 5.2l-9 9a1.8 1.8 0 0 1-2.6-2.6l8.3-8.3"/></svg>
+    </button>
+    <input type="file" id="file" multiple accept="image/*,.csv,.txt,.md,.json,.tsv" hidden>
+    <textarea id="txt" rows="1" placeholder="Yozing…"></textarea>
+    <button class="mic" id="mic" aria-label="Gapirish">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2Z"/></svg>
+    </button>
+    <button class="send" id="send" aria-label="Yuborish">➤</button>
+  </div>
+  <div class="st" id="st" aria-live="polite"></div>
+</footer>
+
+<div id="doc" aria-hidden="true"></div>
+
+<script>
+{
+const AG=[
+ {id:"akmal",name:"Akmal",role:"Analitik",c:"#2f7d6d",alias:["akmal","акмал"],search:true},
+ {id:"malika",name:"Malika",role:"Ssenarist",c:"#c2417a",alias:["malika","малика"]},
+ {id:"jasur",name:"Jasur",role:"Montajchi",c:"#3d6fd6",alias:["jasur","жасур"]},
+ {id:"madina",name:"Madina",role:"Sotuv",c:"#d68a1f",alias:["madina","мадина"]},
+ {id:"ultron",name:"Ultron",role:"Chaq-chaq",c:"#8a8f98",alias:["ultron","ultro","ultran","ul'tron","ультрон"]}
+];
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ag=id=>AG.find(a=>a.id===id)||AG[0];
+const status=t=>$("st").textContent=t;
+let st={cur:"akmal",msgs:[],voice:true,lang:"uz-UZ"};
+try{const s=JSON.parse(localStorage.getItem("bravoJamoa")||"null");if(s&&Array.isArray(s.msgs))st=Object.assign(st,s)}catch(e){}
+const save=()=>{try{localStorage.setItem("bravoJamoa",JSON.stringify({cur:st.cur,msgs:st.msgs.slice(-80),voice:st.voice,lang:st.lang}))}catch(e){}};
+let token="";try{token=localStorage.getItem("bravoTok")||""}catch(e){}
+
+/* ---------- parol (server tekshiradi) ---------- */
+$("lf").addEventListener("submit",async e=>{
+  e.preventDefault();unlockAudio();
+  $("err").textContent="Tekshirilmoqda…";
+  try{
+    const r=await fetch("/jamoa/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("pw").value})});
+    const j=await r.json();
+    if(j.token){token=j.token;try{localStorage.setItem("bravoTok",token)}catch(e){}$("lock").remove()}
+    else{$("err").textContent=j.error||"Parol noto'g'ri";$("pw").select()}
+  }catch(e){$("err").textContent="Server javob bermadi — biroz kutib qayta urining"}
+});
+if(token)$("lock").remove();
+function relogin(){try{localStorage.removeItem("bravoTok")}catch(e){}location.reload()}
+
+/* ---------- jamoa va chat ---------- */
+function team(talkId){
+  $("team").innerHTML=AG.map(a=>`<button class="ag${a.id===talkId?" talk":""}" style="--c:${a.c}" data-id="${a.id}" aria-pressed="${a.id===st.cur}"><div class="av">${a.name[0]}</div><b>${a.name}</b><span>${a.role}</span></button>`).join("");
+}
+$("team").addEventListener("click",e=>{const b=e.target.closest(".ag");if(!b)return;st.cur=b.dataset.id;save();team();status(`Endi ${ag(st.cur).name} tinglayapti`)});
+
+function render(){
+  const L=$("log");
+  if(!st.msgs.length){L.innerHTML=`<div class="empty"><b>Yig'ilish boshlandi.</b><br>🎤 bosib gapiring yoki yozing. Kimning ismini aytsangiz, o'sha javob beradi:<br><b>"Ultron, latifa ayt"</b> · <b>"Madina, mijoz narx so'rayapti"</b> · <b>"Malika, muzli basseyn haqida ssenariy yozib PDF qil"</b> · 📎 bilan statistika skrinshotini yuborib <b>"Akmal, tahlil qil"</b></div>`;return}
+  L.innerHTML=st.msgs.map((m,i)=>{
+    if(m.r==="me")return `<div class="m me"><div class="bub">${esc(m.t)}${m.files?`<div class="att">📎 ${esc(m.files)}</div>`:""}</div></div>`;
+    const a=ag(m.a);
+    const src=(m.src||[]).filter(s=>/^https?:\/\//.test(s.url)).slice(0,6).map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title||s.url)}</a>`).join("");
+    return `<div class="m"><div class="av" style="background:${a.c}">${a.name[0]}</div><div><div class="who">${a.name} · ${a.role}<button data-say="${i}">▶</button><button data-pdf="${i}">PDF</button><button data-copy="${i}">Nusxa</button></div><div class="bub" id="b${i}">${esc(m.t)}</div>${src?`<div class="src">Manbalar: ${src}</div>`:""}</div></div>`;
+  }).join("");
+  $("log").lastElementChild?.scrollIntoView({block:"end"});
+}
+$("log").addEventListener("click",e=>{
+  const s=e.target.closest("[data-say]"),p=e.target.closest("[data-pdf]"),c=e.target.closest("[data-copy]");
+  if(s){unlockAudio();const m=st.msgs[+s.dataset.say];speak(m.t,m.a,true)}
+  if(p){const m=st.msgs[+p.dataset.pdf];makePdf(m.t,ag(m.a))}
+  if(c){const m=st.msgs[+c.dataset.copy];navigator.clipboard?.writeText(m.t).then(()=>status("Nusxalandi")).catch(()=>status("Nusxalab bo'lmadi"))}
+});
+
+/* ---------- kim gapiradi ---------- */
+function pick(text){
+  const t=" "+text.toLowerCase().replace(/[ʻʼ‘’`]/g,"'")+" ";
+  let best=null,pos=1e9;
+  for(const a of AG)for(const n of a.alias){
+    const m=new RegExp("[^a-zа-я']"+n.replace(/'/g,"'?")+"(jon|ga|ni|ning|xon|опа|ака)?(?![a-zа-я])","i").exec(t);
+    if(m&&m.index<pos){pos=m.index;best=a.id}
+  }
+  return best||st.cur;
+}
+const wantsPdf=t=>/(^|[^a-z])(pdf|пдф|пдэф|pe ?de ?ef|pedeef)/i.test(t);
+const wantsSearch=(t,a)=>a.search&&/internet|qidir|izla|trend|yangilik|hozir|raqobatchi|bozor|интернет|найди|тренд/i.test(t);
+
+/* ---------- ovoz: server (o'zbekcha Microsoft ovozlari) ---------- */
+const player=new Audio();player.preload="auto";
+let queue=[],playing=false,speakId=0;
+const SILENT="data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYzLjE2LjEwMAAAAAAAAAAAAAAA//NwxAAAAAAAAAAAAEluZm8AAAAPAAAACAAAA/oAR0dHR0dHR0dHR0dHYmJiYmJiYmJiYmJifHx8fHx8fHx8fHx8fJaWlpaWlpaWlpaWlrGxsbGxsbGxsbGxsbHLy8vLy8vLy8vLy8vl5eXl5eXl5eXl5eXl////////////////AAAAAExhdmM2My4yNAAAAAAAAAAAAAAAAALy1AAAAAAAAAP6UGv0YAAAAAAAAAAAAAAAAAD/80DEAAAAA0gAAAAATEFNRTQuMFVVVVVVVVVVVVVVVUxBTUU0LjBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsRbAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUU0LjBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTQuMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxKMAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTQuMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NAxKQAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FNC4wVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80LEowAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FNC4wVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80DEpAAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsSjAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQ==";
+let unlocked=false;
+function unlockAudio(){if(unlocked)return;unlocked=true;player.src=SILENT;player.play().catch(()=>{unlocked=false})}
+function stopSpeak(){speakId++;queue=[];player.pause();playing=false;team()}
+function chunks(t){
+  const c=[];let cur="";
+  for(const s of t.replace(/[#*_`>|]/g,"").split(/(?<=[.!?\n])\s+/)){if((cur+" "+s).length>350&&cur){c.push(cur);cur=s}else cur=(cur?cur+" ":"")+s}
+  if(cur.trim())c.push(cur);return c.slice(0,30);
+}
+async function fetchTts(text,id){
+  const r=await fetch("/jamoa/api/tts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token,text,agent:id})});
+  if(r.status===401){relogin();throw 0}
+  if(!r.ok)throw new Error("tts");
+  return URL.createObjectURL(await r.blob());
+}
+async function speak(text,id,force){
+  if(!st.voice&&!force)return;
+  stopSpeak();const my=++speakId;team(id);
+  const parts=chunks(text);
+  const urls=parts.map((p,i)=>i<2?fetchTts(p,id):null);
+  for(let i=0;i<parts.length;i++){
+    if(my!==speakId)return;
+    if(i+2<parts.length)urls[i+2]=fetchTts(parts[i+2],id);
+    let u;try{u=await urls[i]}catch(e){status("Ovoz xizmati javob bermadi");break}
+    if(my!==speakId)return;
+    await new Promise(res=>{player.onended=res;player.onerror=res;player.src=u;player.play().catch(()=>{status("Eshitish uchun ▶ ni bosing");res()})});
+    URL.revokeObjectURL(u);
+  }
+  if(my===speakId)team();
+}
+
+/* ---------- mikrofon: brauzer nutqni tanish ---------- */
+const SR=self.SpeechRecognition||self.webkitSpeechRecognition;
+let rec=null,listening=false,base="";
+$("mic").addEventListener("click",()=>{
+  unlockAudio();stopSpeak();
+  if(!SR){$("txt").focus();status("Bu brauzerda ovozli yozish yo'q: klaviaturadagi 🎤 tugmasini bosib gapiring, keyin ➤ ni bosing.");return}
+  if(listening){rec?.stop();return}
+  rec=new SR();rec.lang=st.lang;rec.interimResults=true;rec.continuous=false;
+  base=$("txt").value?$("txt").value+" ":"";
+  rec.onresult=e=>{let fin="",tmp="";for(const r of e.results)(r.isFinal?fin+=r[0].transcript:tmp+=r[0].transcript);$("txt").value=base+fin+tmp};
+  rec.onerror=e=>{status(e.error==="not-allowed"?"Mikrofonga ruxsat bering (brauzer sozlamalari)":e.error==="language-not-supported"?"Bu telefon o'zbekchani tanimaydi — UZ tugmasini bosib RU ga o'ting yoki klaviatura 🎤 dan foydalaning":e.error==="no-speech"?"Ovoz eshitilmadi, qayta bosing":"Mikrofon xatosi: "+e.error)};
+  rec.onstart=()=>{listening=true;$("mic").classList.add("on");status("Tinglayapman… gapirib bo'lgach to'xtang")};
+  rec.onend=()=>{listening=false;$("mic").classList.remove("on");if($("txt").value.trim()&&$("txt").value.trim()!==base.trim()){status("");send()}else if(!$("st").textContent.startsWith("Mikrofon")&&!$("st").textContent.startsWith("Bu"))status("")};
+  try{rec.start()}catch(e){status("Mikrofon ishga tushmadi")}
+});
+$("langTog").addEventListener("click",()=>{st.lang=st.lang==="uz-UZ"?"ru-RU":"uz-UZ";$("langTog").textContent=st.lang==="uz-UZ"?"UZ":"RU";save();status(st.lang==="uz-UZ"?"Mikrofon: o'zbekcha":"Mikrofon: ruscha")});
+$("langTog").textContent=st.lang==="uz-UZ"?"UZ":"RU";
+
+/* ---------- fayllar ---------- */
+let files=[];
+$("attach").addEventListener("click",()=>$("file").click());
+function shrink(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{const k=Math.min(1,1568/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL("image/jpeg",.85))};im.onerror=()=>no(new Error("rasm"));im.src=u})}
+$("file").addEventListener("change",async e=>{
+  for(const f of e.target.files){
+    try{
+      if(f.type.startsWith("image/")){if(files.filter(x=>x.img).length<6)files.push({name:f.name,img:await shrink(f)})}
+      else if(f.size<300000)files.push({name:f.name,text:await f.text()});
+      else status(f.name+" juda katta (matnli fayl 300 KB gacha)");
+    }catch(x){status(f.name+" o'qilmadi")}
+  }
+  e.target.value="";chips();
+});
+function chips(){$("chips").innerHTML=files.map((f,i)=>`<span class="chip">${f.img?"🖼":"📄"} ${esc(f.name)}<button data-rm="${i}" aria-label="Olib tashlash">✕</button></span>`).join("")}
+$("chips").addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if(b){files.splice(+b.dataset.rm,1);chips()}});
+
+/* ---------- PDF ---------- */
+let h2p=null;
+function loadPdfLib(){return h2p||(h2p=new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";s.onload=()=>ok(self.html2pdf);s.onerror=()=>{h2p=null;no(new Error("PDF kutubxonasi yuklanmadi"))};document.head.appendChild(s)}))}
+function inl(s){return esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>")}
+function md(t){
+  const L=t.split("\n");let h="",i=0;
+  while(i<L.length){
+    const l=L[i];
+    if(/^\s*\|/.test(l)){const rows=[];while(i<L.length&&/^\s*\|/.test(L[i])){if(!/^\s*\|[\s:|-]+\|\s*$/.test(L[i]))rows.push(L[i].trim().replace(/^\||\|$/g,"").split("|").map(c=>c.trim()));i++}
+      h+="<table>"+rows.map((r,j)=>"<tr>"+r.map(c=>j?`<td>${inl(c)}</td>`:`<th>${inl(c)}</th>`).join("")+"</tr>").join("")+"</table>";continue}
+    if(/^\s*([-*•]|\d+[.)])\s+/.test(l)){const ol=/^\s*\d/.test(l);h+=ol?"<ol>":"<ul>";while(i<L.length&&/^\s*([-*•]|\d+[.)])\s+/.test(L[i])){h+=`<li>${inl(L[i].replace(/^\s*([-*•]|\d+[.)])\s+/,""))}</li>`;i++}h+=ol?"</ol>":"</ul>";continue}
+    const m=/^(#{1,3})\s+(.*)/.exec(l);
+    if(m)h+=`<h${m[1].length}>${inl(m[2])}</h${m[1].length}>`;
+    else if(/^-{3,}$/.test(l.trim()))h+="<hr>";
+    else if(l.trim())h+=`<p>${inl(l)}</p>`;
+    i++;
+  }
+  return h;
+}
+let lastPdf=null;
+async function makePdf(text,a){
+  status("PDF tayyorlanmoqda…");
+  try{
+    const lib=await loadPdfLib();
+    const d=new Date(),ds=`${String(d.getDate()).padStart(2,"0")}.${String(d.getMonth()+1).padStart(2,"0")}.${d.getFullYear()}`;
+    const el=$("doc");
+    el.innerHTML=`<div class="hd"><b>Bravo · ${esc(a.name)} (${esc(a.role)})</b><span>${ds}</span></div>${md(text)}`;
+    const blob=await lib().set({margin:[12,12,14,12],image:{type:"jpeg",quality:.95},html2canvas:{scale:2,backgroundColor:"#ffffff"},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},pagebreak:{mode:["css","legacy"]}}).from(el).outputPdf("blob");
+    el.innerHTML="";
+    const name=`Bravo-${a.name}-${ds.replace(/\./g,"-")}.pdf`;
+    const file=new File([blob],name,{type:"application/pdf"});
+    if(lastPdf)URL.revokeObjectURL(lastPdf);lastPdf=URL.createObjectURL(blob);
+    $("st").innerHTML=`PDF tayyor: <a href="${lastPdf}" download="${esc(name)}">${esc(name)} — yuklab olish</a>${navigator.canShare?.({files:[file]})?' · <button id="shr" style="color:var(--acc);font-size:13px">Ulashish</button>':""}`;
+    $("shr")?.addEventListener("click",()=>navigator.share({files:[file],title:name}).catch(()=>{}));
+    const a2=document.createElement("a");a2.href=lastPdf;a2.download=name;document.body.appendChild(a2);a2.click();a2.remove();
+  }catch(e){status("PDF xatosi: "+(e?.message||"noma'lum"))}
+}
+
+/* ---------- yuborish ---------- */
+let busy=false;
+async function send(){
+  const text=$("txt").value.trim();if((!text&&!files.length)||busy)return;
+  unlockAudio();stopSpeak();
+  const id=pick(text),a=ag(id);st.cur=id;
+  const pdf=wantsPdf(text),att=files;files=[];chips();
+  st.msgs.push({r:"me",t:text||"(fayl)",files:att.map(f=>f.name).join(", ")});
+  $("txt").value="";base="";$("txt").style.height="";
+  const prev=[...st.msgs].reverse().find(m=>m.r==="ag"&&m.a===id&&m.t.length>40);
+  if(pdf&&prev&&!att.length&&text.split(/\s+/).length<=9){
+    st.msgs.push({r:"ag",a:id,t:"Mana, oxirgi javobimni PDF qildim."});save();team();render();
+    speak("Mana, PDF tayyor.",id);makePdf(prev.t,a);return;
+  }
+  const history=st.msgs.slice(-21,-1).map(m=>({r:m.r,a:m.a,t:m.t}));
+  st.msgs.push({r:"ag",a:id,t:"…"});const idx=st.msgs.length-1;
+  save();team();render();busy=true;
+  const search=wantsSearch(text,a);
+  status(search?`${a.name} internetdan qidirmoqda…`:`${a.name} o'ylayapti…`);
+  let out="",src=null,err="";
+  try{
+    const r=await fetch("/jamoa/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token,agent:id,text,history,files:att,pdf,search})});
+    if(r.status===401){relogin();return}
+    if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||("Server xatosi "+r.status))}
+    const rd=r.body.getReader(),dec=new TextDecoder();let buf="";
+    for(;;){
+      const {value,done}=await rd.read();if(done)break;
+      buf+=dec.decode(value,{stream:true});
+      let n;while((n=buf.indexOf("\n"))>=0){
+        const line=buf.slice(0,n);buf=buf.slice(n+1);if(!line.trim())continue;
+        let o;try{o=JSON.parse(line)}catch(e){continue}
+        if(o.d){out+=o.d;st.msgs[idx].t=out;const b=$("b"+idx);if(b){b.textContent=out;b.scrollIntoView({block:"end"})}}
+        if(o.src)src=o.src;if(o.err)err=o.err;
+      }
+    }
+    if(err&&!out)throw new Error(err);
+    st.msgs[idx].t=out||"…";if(src)st.msgs[idx].src=src;
+    save();render();status(err?"Javob to'liq kelmadi: "+err:"");
+    if(pdf){speak("PDF tayyor.",id);makePdf(out,a)}else speak(out,id);
+  }catch(e){
+    st.msgs[idx].t=out||"Javob olib bo'lmadi.";save();render();status("Xatolik: "+(e?.message||"internet aloqasini tekshiring"));
+  }finally{busy=false}
+}
+
+$("send").addEventListener("click",send);
+$("txt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!/Android|iPhone|iPad/i.test(navigator.userAgent)){e.preventDefault();send()}});
+$("txt").addEventListener("input",e=>{e.target.style.height="auto";e.target.style.height=Math.min(e.target.scrollHeight,140)+"px"});
+const vt=()=>{$("voiceTog").setAttribute("aria-pressed",st.voice);$("voiceTog").textContent=st.voice?"🔊":"🔇"};
+$("voiceTog").addEventListener("click",()=>{st.voice=!st.voice;if(!st.voice)stopSpeak();else unlockAudio();vt();save()});vt();
+$("clr").addEventListener("click",()=>{stopSpeak();st.msgs=[];save();render()});
+team();render();
+}
+</script>
+</body>
+</html>

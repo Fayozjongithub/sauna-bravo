@@ -958,7 +958,7 @@ def booking_json(b, lang: str = "uz") -> dict:
 
 
 def make_web_app(bot: Bot) -> web.Application:
-    app = web.Application()
+    app = web.Application(client_max_size=25 * 1024 ** 2)  # jamoa: rasm yuklash uchun
 
     def err(text, code=400):
         return web.json_response({"error": text}, status=code)
@@ -1253,6 +1253,11 @@ def make_web_app(bot: Bot) -> web.Application:
     app.router.add_static("/photos/", PHOTOS, show_index=False)
     (ASSETS / "gallery").mkdir(parents=True, exist_ok=True)
     app.router.add_static("/gallery/", ASSETS / "gallery", show_index=False)
+    try:  # Bravo jamoasi (/jamoa) — xato bo'lsa ham bot ishlayveradi
+        import jamoa
+        jamoa.register(app)
+    except Exception:
+        logging.exception("jamoa ulanmadi")
     return app
 
 

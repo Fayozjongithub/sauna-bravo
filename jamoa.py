@@ -2,7 +2,10 @@
 
 Bot serverining o'ziga qo'shiladi: https://<server>/jamoa
 Kerakli muhit o'zgaruvchilari (Render → Environment):
-  ANTHROPIC_API_KEY   — console.anthropic.com dan olingan kalit (majburiy)
+  ANTHROPIC_API_KEY   — platform.claude.com dan olingan kalit (pullik, asosiy)
+  GEMINI_API_KEY      — aistudio.google.com dan olingan BEPUL kalit (zaxira: Claude
+                        kaliti yo'q yoki hisobda pul tugasa javobni Gemini beradi)
+  GEMINI_MODEL        — ixtiyoriy, standart gemini-flash-latest
   JAMOA_PASSWORD      — kirish paroli (ixtiyoriy; bo'lmasa standart parol ishlaydi)
   JAMOA_DAILY_LIMIT   — kuniga nechta savol (ixtiyoriy, standart 300) — hisobni himoya qiladi
 """
@@ -99,6 +102,56 @@ def _clean(t: str) -> str:
     return re.sub(r"\n{2,}", "\n", t).strip()
 
 
+class _UseGemini(Exception):
+    pass
+
+
+async def _gemini(system, images, text, search, out):
+    """Bepul zaxira: Google Gemini (REST, SSE oqim)."""
+    import aiohttp
+    model = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
+    parts = []
+    for im in images:
+        m = re.match(r"data:(image/[a-z]+);base64,(.+)", str(im.get("img")), re.S)
+        if m:
+            parts.append({"inline_data": {"mime_type": m[1], "data": m[2]}})
+    parts.append({"text": text})
+    body = {"systemInstruction": {"parts": [{"text": system}]},
+            "contents": [{"role": "user", "parts": parts}],
+            "generationConfig": {"maxOutputTokens": 8192}}
+    if search:
+        body["tools"] = [{"google_search": {}}]
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent?alt=sse"
+    srcs = []
+    timeout = aiohttp.ClientTimeout(total=180)
+    async with aiohttp.ClientSession(timeout=timeout) as s:
+        async with s.post(url, json=body, headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]}) as r:
+            if r.status != 200:
+                raise RuntimeError(f"{r.status} {(await r.text())[:250]}")
+            buf = b""
+            async for chunk in r.content.iter_any():
+                buf += chunk
+                while b"\n" in buf:
+                    line, buf = buf.split(b"\n", 1)
+                    line = line.strip()
+                    if not line.startswith(b"data:"):
+                        continue
+                    try:
+                        ev = json.loads(line[5:])
+                    except ValueError:
+                        continue
+                    for c in ev.get("candidates") or []:
+                        for p in (c.get("content") or {}).get("parts") or []:
+                            if p.get("text") and not p.get("thought"):
+                                await out({"d": p["text"]})
+                        for g in (c.get("groundingMetadata") or {}).get("groundingChunks") or []:
+                            w = g.get("web") or {}
+                            if w.get("uri") and w["uri"] not in [x["url"] for x in srcs]:
+                                srcs.append({"url": w["uri"], "title": w.get("title") or w["uri"]})
+    if srcs:
+        await out({"src": srcs[:6]})
+
+
 def register(app: web.Application) -> None:
     async def page(_):
         return web.FileResponse(HERE / "index.html", headers={"Cache-Control": "no-cache"})
@@ -114,8 +167,8 @@ def register(app: web.Application) -> None:
         data = await req.json()
         if not _authed(data.get("token")):
             return web.json_response({"error": "Qayta kiring (parol)"}, status=401)
-        if not os.getenv("ANTHROPIC_API_KEY"):
-            return web.json_response({"error": "Serverda ANTHROPIC_API_KEY o'rnatilmagan"}, status=503)
+        if not os.getenv("ANTHROPIC_API_KEY") and not os.getenv("GEMINI_API_KEY"):
+            return web.json_response({"error": "Serverda ANTHROPIC_API_KEY yoki GEMINI_API_KEY o'rnatilmagan"}, status=503)
         if not _count_ok():
             return web.json_response({"error": "Bugungi savollar chegarasi tugadi"}, status=429)
         ag = AGENTS.get(data.get("agent")) or AGENTS["akmal"]
@@ -157,7 +210,18 @@ Javob ovoz bilan o'qiladi: og'zaki, tabiiy gapir. Markdown belgilari (#, *, |) i
             await resp.write((json.dumps(obj, ensure_ascii=False) + "\n").encode())
 
         sources = []
+        sent = [False]
+        _out = out
+
+        async def out(obj):  # noqa: F811 — matn chiqdimi, kuzatamiz
+            if obj.get("d"):
+                sent[0] = True
+            await _out(obj)
+
+        use_claude = bool(os.getenv("ANTHROPIC_API_KEY"))
         try:
+            if not use_claude:
+                raise _UseGemini()
             client = _client_get()
             for _ in range(4):  # pause_turn bo'lsa davom ettiramiz
                 kw = dict(model=MODEL, max_tokens=16000, system=system, messages=messages,
@@ -184,8 +248,16 @@ Javob ovoz bilan o'qiladi: og'zaki, tabiiy gapir. Markdown belgilari (#, *, |) i
             if sources:
                 await out({"src": sources[:6]})
         except Exception as e:  # noqa: BLE001 — foydalanuvchiga tushunarli xabar
-            logging.exception("jamoa chat xatosi")
-            await out({"err": f"{type(e).__name__}: {str(e)[:300]}"})
+            if not isinstance(e, _UseGemini):
+                logging.warning("jamoa: Claude xatosi: %s", str(e)[:300])
+            if os.getenv("GEMINI_API_KEY") and not sent[0]:
+                try:
+                    await _gemini(system, images, text, bool(tools), out)
+                except Exception as e2:  # noqa: BLE001
+                    logging.exception("jamoa gemini xatosi")
+                    await out({"err": f"Gemini: {str(e2)[:300]}"})
+            else:
+                await out({"err": f"{type(e).__name__}: {str(e)[:300]}"})
         await resp.write_eof()
         return resp
 

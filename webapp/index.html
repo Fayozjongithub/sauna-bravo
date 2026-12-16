@@ -284,6 +284,12 @@
   .asel option{background:var(--surface);color:var(--text)}
   .admin input[type=date],.admin input[type=number]{color-scheme:dark}
   .ahint{color:var(--muted);font-size:13px;margin:0 0 16px}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;animation:rise .5s ease both}
+  .stat:first-child{grid-column:1/-1}
+  .stat b{display:block;font-size:24px;font-weight:600}
+  .stat span{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+  .stat small{display:block;font-size:12px;color:var(--faint);margin-top:4px}
   .bk .acts{display:flex;gap:8px;margin-top:12px}
   .bk .acts button{flex:1;height:42px;border-radius:12px;border:1px solid var(--line2);font-size:14px}
   .bk .acts .yes{background:var(--text);color:var(--bg);border-color:var(--text)}
@@ -891,6 +897,7 @@ function tabsHtml(){
     <button data-t="all" class="${A.tab==="all"?"sel":""}">Hammasi · ${A.list.length}</button>
     <button data-t="add" class="${A.tab==="add"?"sel":""}">+ Bron qo'shish</button>
     <button data-t="block" class="${A.tab==="block"?"sel":""}">⛔ Vaqtni yopish</button>
+    <button data-t="stats" class="${A.tab==="stats"?"sel":""}">📊 Statistika</button>
     ${A.owner?`<button data-t="admins" class="${A.tab==="admins"?"sel":""}">Adminlar · ${A.admins.length}</button>`:""}</div>`;
 }
 function bindTabs(){ document.querySelectorAll(".tabs button").forEach(x=>x.onclick=()=>{ A.tab=x.dataset.t; renderAdmin(); }); }
@@ -975,8 +982,27 @@ function renderBlock(){
   };
 }
 
+/* --- admin: statistika (botga kirganlar, mijozlar, daromad) --- */
+async function renderStats(){
+  $("aBody").innerHTML=tabsHtml()+`<div class="empty">Yuklanmoqda…</div>`; bindTabs();
+  let s; try{ s=await api("admin/stats",{initData}); }catch(e){ toast(e.message); return; }
+  const card=(n,l,sub="")=>`<div class="stat"><b>${n}</b><span>${l}</span>${sub?`<small>${sub}</small>`:""}</div>`;
+  const langs=Object.entries(s.lang||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k.toUpperCase()}: ${v}`).join(" · ")||"—";
+  $("aBody").innerHTML=tabsHtml()+`<div class="stats">
+      ${card(s.users,"Botga kirganlar jami",`faol ${s.active} · o'chirgan ${s.blocked}`)}
+      ${card(s.new_today,"Bugun yangi")}${card(s.new_week,"7 kunda yangi")}
+      ${card(s.new_month,"Shu oy yangi")}${card(s.seen_week,"7 kunda kirgan")}
+      ${card(s.clients,"Bron qilgan mijozlar")}${card(s.bk_month,"Shu oy bronlar",`kutilmoqda ${s.bk_pending}`)}
+      ${card(fmtUZ(s.rev_month||0),"Shu oy daromad","tasdiqlangan bronlar")}
+      ${card(s.rating[1]?(+s.rating[0]).toFixed(1)+" ⭐":"—","O'rtacha baho",s.rating[1]?s.rating[1]+" ta baho":"")}
+    </div><p class="ahint" style="margin-top:14px">Tillar: ${langs}</p>
+    <p class="ahint">Telegram obunachilar sonini bermaydi — bot botga yozgan yoki bron sahifasini ochgan har bir odamni o'zi sanaydi.</p>`;
+  bindTabs();
+}
+
 function renderAdmin(){
   if(A.tab==="admins") return renderAdmins();
+  if(A.tab==="stats") return renderStats();
   if(A.tab==="add") return renderAdd();
   if(A.tab==="block") return renderBlock();
   const list = A.tab==="pending" ? A.list.filter(b=>b.status==="pending") : A.tab==="insta" ? A.list.filter(b=>b.insta_status==="claimed") : A.list;

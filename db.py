@@ -143,6 +143,20 @@ def init():
             c.run("ALTER TABLE admins ADD COLUMN role TEXT NOT NULL DEFAULT 'admin'")
         c.run("CREATE TABLE IF NOT EXISTS invites (token TEXT PRIMARY KEY, created_by BIGINT, created TEXT, used_by BIGINT)")
         c.run("CREATE TABLE IF NOT EXISTS users (user_id BIGINT PRIMARY KEY, lang TEXT)")
+        ucols = [("name", "TEXT"), ("username", "TEXT"), ("first_seen", "TEXT"), ("last_seen", "TEXT"),
+                 ("blocked", "INTEGER DEFAULT 0")]
+        if PG:
+            for col, ddl in ucols:
+                c.run(f"ALTER TABLE users ADD COLUMN IF NOT EXISTS {col} {ddl}")
+        else:
+            have_u = {r[1] for r in c.rows("PRAGMA table_info(users)")}
+            for col, ddl in ucols:
+                if col not in have_u:
+                    c.run(f"ALTER TABLE users ADD COLUMN {col} {ddl}")
+        # Avval bron qilgan, lekin ro'yxatda yo'q mijozlarni ham qo'shib qo'yamiz
+        c.run("INSERT INTO users (user_id, name, first_seen, last_seen, blocked) "
+              "SELECT user_id, MAX(name), MIN(created), MAX(created), 0 FROM bookings WHERE user_id<>0 GROUP BY user_id "
+              "ON CONFLICT(user_id) DO NOTHING")
         # Instagram: bitta username — bitta mijoz; status: claimed (da'vo) / verified / rejected
         c.run("CREATE TABLE IF NOT EXISTS insta (handle TEXT PRIMARY KEY, user_id BIGINT, status TEXT)")
         if PG:
@@ -156,6 +170,49 @@ def get_lang(user_id: int) -> str | None:
     with conn() as c:
         r = c.one("SELECT lang FROM users WHERE user_id=?", (user_id,))
     return r[0] if r else None
+
+
+def touch_user(user_id: int, name: str, username: str | None, when: datetime):
+    """Botga yozgan / sahifani ochgan har bir odamni yozib boradi (obunachilar soni uchun)."""
+    ts = when.isoformat(timespec="seconds")
+    with conn() as c:
+        c.run("INSERT INTO users (user_id, name, username, first_seen, last_seen, blocked) VALUES (?, ?, ?, ?, ?, 0) "
+              "ON CONFLICT(user_id) DO UPDATE SET name=excluded.name, username=excluded.username, "
+              "last_seen=excluded.last_seen, blocked=0, "
+              "first_seen=COALESCE(users.first_seen, excluded.first_seen)",
+              (user_id, name, username, ts, ts))
+
+
+def mark_blocked(user_id: int):
+    with conn() as c:
+        c.run("UPDATE users SET blocked=1 WHERE user_id=?", (user_id,))
+
+
+def stats(now: datetime) -> dict:
+    """Obunachilar va bronlar statistikasi."""
+    iso = lambda d: d.isoformat(timespec="seconds")
+    today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    month = today.replace(day=1)
+    with conn() as c:
+        one = lambda q, a=(): c.one(q, a)[0] or 0
+        return {
+            "users": one("SELECT COUNT(*) FROM users"),
+            "active": one("SELECT COUNT(*) FROM users WHERE blocked=0"),
+            "blocked": one("SELECT COUNT(*) FROM users WHERE blocked=1"),
+            "new_today": one("SELECT COUNT(*) FROM users WHERE first_seen >= ?", (iso(today),)),
+            "new_week": one("SELECT COUNT(*) FROM users WHERE first_seen >= ?", (iso(today - timedelta(days=7)),)),
+            "new_month": one("SELECT COUNT(*) FROM users WHERE first_seen >= ?", (iso(month),)),
+            "seen_week": one("SELECT COUNT(*) FROM users WHERE last_seen >= ?", (iso(today - timedelta(days=7)),)),
+            "lang": {r[0] or "?": r[1] for r in c.rows("SELECT lang, COUNT(*) FROM users GROUP BY lang")},
+            "clients": one("SELECT COUNT(DISTINCT user_id) FROM bookings WHERE user_id<>0 AND status IN (?,?)", ACTIVE),
+            "bk_month": one("SELECT COUNT(*) FROM bookings WHERE COALESCE(source,'')<>'block' AND status IN (?,?) AND start >= ?",
+                            (*ACTIVE, iso(month))),
+            "bk_pending": one("SELECT COUNT(*) FROM bookings WHERE status='pending' AND \"end\" > ?", (iso(now),)),
+            "rev_month": one("SELECT SUM(price) FROM bookings WHERE status='confirmed' AND start >= ? AND start < ?",
+                             (iso(month), iso((month + timedelta(days=32)).replace(day=1)))),
+            "rating": (lambda r: (float(r[0]) if r[0] is not None else None, r[1] or 0))(
+                c.one("SELECT AVG(rating), COUNT(rating) FROM bookings WHERE rating IS NOT NULL")),
+        }
 
 
 def set_lang(user_id: int, lang: str):

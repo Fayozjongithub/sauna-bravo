@@ -24,7 +24,10 @@ from pathlib import Path
 from urllib.parse import parse_qsl
 from zoneinfo import ZoneInfo
 
-from aiogram import Bot, Dispatcher, F, Router
+from aiogram import BaseMiddleware, Bot, Dispatcher, F, Router
+from aiogram.exceptions import TelegramForbiddenError
+from aiogram.filters import KICKED, MEMBER, ChatMemberUpdatedFilter
+from aiogram.types import ChatMemberUpdated
 from aiogram.client.default import DefaultBotProperties
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
@@ -351,10 +354,54 @@ async def create_booking(bot: Bot, *, user_id, username, name, phone, room, gend
 
 
 async def tell_user(bot: Bot, b, text: str, markup=None):
+    if not b["user_id"]:
+        return  # admin qo'shgan bron / yopiq vaqt — Telegram foydalanuvchisi yo'q
     try:
         await bot.send_message(b["user_id"], text, reply_markup=markup)
+    except TelegramForbiddenError:
+        db.mark_blocked(b["user_id"])  # mijoz botni o'chirib qo'ygan
     except Exception:
         logging.exception("Mijozga xabar yuborib bo'lmadi")
+
+
+# ═════════════ obunachilarni hisoblash ═════════════
+
+class TrackUsers(BaseMiddleware):
+    """Botga yozgan har bir odamni bazaga yozadi — Telegram obunachilar sonini o'zi bermaydi."""
+    async def __call__(self, handler, event, data):
+        u = data.get("event_from_user")
+        if u and not u.is_bot:
+            try:
+                db.touch_user(u.id, u.full_name, u.username, now())
+            except Exception:
+                logging.exception("touch_user")
+        return await handler(event, data)
+
+
+@router.my_chat_member(ChatMemberUpdatedFilter(member_status_changed=KICKED))
+async def user_blocked_bot(e: ChatMemberUpdated):
+    db.mark_blocked(e.from_user.id)
+
+
+@router.my_chat_member(ChatMemberUpdatedFilter(member_status_changed=MEMBER))
+async def user_unblocked_bot(e: ChatMemberUpdated):
+    pass  # TrackUsers allaqachon blocked=0 qilib qo'ydi
+
+
+def stats_text() -> str:
+    s = db.stats(now())
+    avg, cnt = s["rating"]
+    langs = ", ".join(f"{k}: {v}" for k, v in sorted(s["lang"].items(), key=lambda x: -x[1]))
+    return (f"📊 <b>Statistika</b>\n{LINE}\n"
+            f"👥 Botga kirganlar jami: <b>{s['users']}</b>\n"
+            f"   • faol: {s['active']} · botni o'chirganlar: {s['blocked']}\n"
+            f"   • yangi: bugun {s['new_today']} · 7 kun {s['new_week']} · shu oy {s['new_month']}\n"
+            f"   • so'nggi 7 kunda kirgan: {s['seen_week']}\n"
+            f"   • til: {langs or '—'}\n{LINE}\n"
+            f"🧖 Bron qilgan mijozlar: <b>{s['clients']}</b>\n"
+            f"📅 Shu oydagi bronlar: {s['bk_month']} · kutilmoqda: {s['bk_pending']}\n"
+            f"💰 Shu oy tasdiqlangan daromad: <b>{money(s['rev_month'])}</b>\n"
+            f"⭐ O'rtacha baho: {f'{avg:.1f} ({cnt} ta)' if cnt else '—'}")
 
 
 async def apply_decision(bot: Bot, bid: int, status: str, who: str):
@@ -636,10 +683,25 @@ async def cmd_admin(m: Message, command: CommandObject):
     owner = is_owner(m.from_user.id)
     await m.answer(
         f"<b>Admin paneli</b>{' · asosiy admin' if owner else ''}\n\n/bugun — bugungi bronlar\n/ertaga — ertangi\n"
-        "/hafta — 7 kunlik\n/export — barcha bronlar (Excel)\n/adminlar — adminlar ro'yxati"
-        + ("" if owner else "\n/chiqish — adminlikdan chiqish"),
-        reply_markup=ikb([[("Barcha bronlarni ochish", "go_admin")]]
+        "/hafta — 7 kunlik\n/statistika — obunachilar va daromad\n/export — barcha bronlar (Excel)\n"
+        "/adminlar — adminlar ro'yxati" + ("" if owner else "\n/chiqish — adminlikdan chiqish"),
+        reply_markup=ikb([[("Barcha bronlarni ochish", "go_admin")], [("📊 Statistika", "adm_stats")]]
                          + ([[("Admin qo'shish", "adm_invite")], [("Adminlarni boshqarish", "adm_list")]] if owner else [])))
+
+
+@router.message(Command("statistika", "stat", "stats"))
+async def cmd_stats(m: Message):
+    if is_admin(m.from_user.id):
+        await m.answer(stats_text())
+
+
+@router.callback_query(F.data == "adm_stats")
+async def cb_stats(c: CallbackQuery):
+    if not is_admin(c.from_user.id):
+        await c.answer()
+        return
+    await c.message.answer(stats_text())
+    await c.answer()
 
 
 def admins_view(owner_view: bool):
@@ -1008,6 +1070,9 @@ def make_web_app(bot: Bot) -> web.Application:
 
     async def api_me(req):
         _, user = await body_user(req)
+        if user:  # bron sahifasini ochgan odam ham obunachi sifatida hisoblanadi
+            db.touch_user(user["id"], " ".join(filter(None, [user.get("first_name"), user.get("last_name")])),
+                          user.get("username"), now())
         return web.json_response({"admin": bool(user and is_admin(user["id"])),
                                   "owner": bool(user and is_owner(user["id"]))})
 
@@ -1169,6 +1234,15 @@ def make_web_app(bot: Bot) -> web.Application:
     app.router.add_post("/api/admin/list", api_admin_list)
     app.router.add_post("/api/admin/decide", api_admin_decide)
     app.router.add_post("/api/admin/insta", api_admin_insta)
+    async def api_admin_stats(req):
+        _, user = await admin_only(req)
+        if not user:
+            return err("Ruxsat yo'q", 403)
+        s = db.stats(now())
+        s["rating"] = list(s["rating"])
+        return web.json_response(s)
+
+    app.router.add_post("/api/admin/stats", api_admin_stats)
     app.router.add_post("/api/admin/add", api_admin_add)
     app.router.add_post("/api/admin/block", api_admin_block)
     app.router.add_post("/api/admin/unblock", api_admin_unblock)
@@ -1232,6 +1306,7 @@ async def main():
     BOT_USERNAME = (await bot.me()).username
     dp = Dispatcher()
     dp.include_router(router)
+    dp.update.outer_middleware(TrackUsers())
 
     # Serverda (Render) tashqi manzil bor → webhook: Telegram o'zi bizga yozadi (uxlagan serverni ham uyg'otadi)
     public = cfg.WEBAPP_URL or os.getenv("RENDER_EXTERNAL_URL", "")

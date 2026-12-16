@@ -129,20 +129,23 @@ async def _gemini(system, images, text, search, out):
             if r.status != 200:
                 raise RuntimeError(f"{r.status} {(await r.text())[:250]}")
             buf = b""
-            async for chunk in r.content.iter_any():
-                buf += chunk
-                while b"\n" in buf:
-                    line, buf = buf.split(b"\n", 1)
-                    line = line.strip()
-                    if not line.startswith(b"data:"):
-                        continue
-                    try:
-                        ev = json.loads(line[5:])
-                    except ValueError:
-                        continue
+            got = [False]
+            last = {}
+            raw = await r.read()
+            for line in raw.split(b"\n"):
+                line = line.strip()
+                if not line.startswith(b"data:"):
+                    continue
+                try:
+                    ev = json.loads(line[5:])
+                except ValueError:
+                    continue
+                last = ev
+                if True:
                     for c in ev.get("candidates") or []:
                         for p in (c.get("content") or {}).get("parts") or []:
                             if p.get("text") and not p.get("thought"):
+                                got[0] = True
                                 await out({"d": p["text"]})
                         for g in (c.get("groundingMetadata") or {}).get("groundingChunks") or []:
                             w = g.get("web") or {}
@@ -150,6 +153,8 @@ async def _gemini(system, images, text, search, out):
                                 srcs.append({"url": w["uri"], "title": w.get("title") or w["uri"]})
     if srcs:
         await out({"src": srcs[:6]})
+    if not got[0]:
+        raise RuntimeError("bo'sh javob: " + json.dumps(last, ensure_ascii=False)[:400])
 
 
 def register(app: web.Application) -> None:

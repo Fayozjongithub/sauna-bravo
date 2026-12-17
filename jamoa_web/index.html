@@ -95,7 +95,7 @@ textarea{flex:1;resize:none;font:16px/1.4 Onest,system-ui,sans-serif;padding:12p
 
 <header>
   <div class="top">
-    <h1>Bravo jamoasi<small>Ismini aytib chaqiring: "Malika, ssenariy yozib PDF qil"</small></h1>
+    <h1>Bravo jamoasi<small>Ismini aytib chaqiring: "Amina, ssenariy yozib PDF qil"</small></h1>
     <button class="tog" id="langTog" aria-label="Til">UZ</button>
     <button class="tog" id="voiceTog" aria-pressed="true" aria-label="Ovozli javob">🔊</button>
     <button class="tog" id="clr">Tozalash</button>
@@ -127,7 +127,7 @@ textarea{flex:1;resize:none;font:16px/1.4 Onest,system-ui,sans-serif;padding:12p
 {
 const AG=[
  {id:"akmal",name:"Akmal",role:"Analitik",c:"#2f7d6d",alias:["akmal","акмал"],search:true},
- {id:"malika",name:"Malika",role:"Ssenarist",c:"#c2417a",alias:["malika","малика"]},
+ {id:"amina",name:"Amina",role:"Ssenarist",c:"#c2417a",alias:["amina","амина","malika","малика"]},
  {id:"jasur",name:"Jasur",role:"Montajchi",c:"#3d6fd6",alias:["jasur","жасур"]},
  {id:"madina",name:"Madina",role:"Sotuv",c:"#d68a1f",alias:["madina","мадина"]},
  {id:"ultron",name:"Ultron",role:"Chaq-chaq",c:"#8a8f98",alias:["ultron","ultro","ultran","ul'tron","ультрон"]}
@@ -137,7 +137,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 const ag=id=>AG.find(a=>a.id===id)||AG[0];
 const status=t=>$("st").textContent=t;
 let st={cur:"akmal",msgs:[],voice:true,lang:"uz-UZ"};
-try{const s=JSON.parse(localStorage.getItem("bravoJamoa")||"null");if(s&&Array.isArray(s.msgs))st=Object.assign(st,s)}catch(e){}
+try{const s=JSON.parse(localStorage.getItem("bravoJamoa")||"null");if(s&&Array.isArray(s.msgs)){s.msgs.forEach(m=>{if(m.a==="mal"+"ika")m.a="amina"});if(s.cur==="mal"+"ika")s.cur="amina";st=Object.assign(st,s)}}catch(e){}
 const save=()=>{try{localStorage.setItem("bravoJamoa",JSON.stringify({cur:st.cur,msgs:st.msgs.slice(-80),voice:st.voice,lang:st.lang}))}catch(e){}};
 let token="";try{token=localStorage.getItem("bravoTok")||""}catch(e){}
 
@@ -163,7 +163,7 @@ $("team").addEventListener("click",e=>{const b=e.target.closest(".ag");if(!b)ret
 
 function render(){
   const L=$("log");
-  if(!st.msgs.length){L.innerHTML=`<div class="empty"><b>Yig'ilish boshlandi.</b><br>🎤 bosib gapiring yoki yozing. Kimning ismini aytsangiz, o'sha javob beradi:<br><b>"Ultron, latifa ayt"</b> · <b>"Madina, mijoz narx so'rayapti"</b> · <b>"Malika, muzli basseyn haqida ssenariy yozib PDF qil"</b> · 📎 bilan statistika skrinshotini yuborib <b>"Akmal, tahlil qil"</b></div>`;return}
+  if(!st.msgs.length){L.innerHTML=`<div class="empty"><b>Yig'ilish boshlandi.</b><br>🎤 bosib gapiring yoki yozing. Kimning ismini aytsangiz, o'sha javob beradi:<br><b>"Ultron, latifa ayt"</b> · <b>"Madina, mijoz narx so'rayapti"</b> · <b>"Amina, muzli basseyn haqida ssenariy yozib PDF qil"</b> · 📎 bilan statistika skrinshotini yuborib <b>"Akmal, tahlil qil"</b></div>`;return}
   L.innerHTML=st.msgs.map((m,i)=>{
     if(m.r==="me")return `<div class="m me"><div class="bub">${esc(m.t)}${m.files?`<div class="att">📎 ${esc(m.files)}</div>`:""}</div></div>`;
     const a=ag(m.a);

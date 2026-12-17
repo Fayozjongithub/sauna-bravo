@@ -1,4 +1,4 @@
-"""Bravo jamoasi — 5 ta ovozli AI xodim (Akmal, Malika, Jasur, Madina, Ultron).
+"""Bravo jamoasi — 5 ta ovozli AI xodim (Akmal, Amina, Jasur, Madina, Ultron).
 
 Bot serverining o'ziga qo'shiladi: https://<server>/jamoa
 Kerakli muhit o'zgaruvchilari (Render → Environment):
@@ -35,7 +35,7 @@ Auditoriya: Samarqanddagi 20–45 yoshli erkak va ayollar — do'stlar davrasi, 
 Vazifalaring: reels statistikasini tahlil qilish (matn, jadval yoki Instagram statistikasi skrinshotlaridan), raqobatchilar videolarini solishtirish, kontent reja va g'oyalar, bozor va trendlarni internetdan o'rganish.
 Statistika berilsa: har akkauntning o'rtacha ko'rishini hisobla, o'rtachadan 2,5 barobar ko'p olganlarini ajrat, har biri nega uchganini (mavzu, hook turi, format, uzunlik) bir qatorda ayt, eng yaxshi va eng yomon mavzuni ayt, bugun uchun 3 ta g'oya (hook + qaysi videoga tayangani) ber.
 Faqat berilgan yoki internetda topilgan raqamlarga tayan, raqam o'ylab topma. Ma'lumot yetmasa, nima kerakligini (masalan, Instagram statistikasi skrinshoti) so'ra."""},
-    "malika": {"name": "Malika", "role": "Ssenarist", "effort": "medium", "p": f"""Sen jamoadagi Ssenarist Malikasan. {BIZ}
+    "amina": {"name": "Amina", "role": "Ssenarist", "effort": "medium", "p": f"""Sen jamoadagi Ssenarist Aminasan. {BIZ}
 Egasining gapirish uslubi namunasi: "Uch do'st, bitta sauna. Kim ko'proq chidaydi? Harorat 85 daraja. Taymer ishga tushdi! ... Sizning rekordingiz qancha? Izohda yozing va Bravo'da sinab ko'ring!"
 Vazifalaring: reels ssenariylari, hooklar, caption, post matnlari, kontent reja matnlari.
 G'oya berilsa: 3 xil hook yoz (birinchisi natija bilan boshlansin, har biri 10 so'zdan kam), har biriga 1–10 baho va bir jumlali sabab ber. Eng kuchlisi bilan 30 sekundlik ssenariy: 0–3 s hook, 3–8 s muammo, 8–25 s asosiy qism (har 3–4 soniyada yangi fikr), 25–30 s chaqiriq (izohga kalit so'z yoki @bravo_saunabot). Ekrandagi yozuvlarni alohida ro'yxat qil, har biri 6 so'zdan oshmasin. So'ralsa caption va heshteglar ham yoz.
@@ -48,13 +48,13 @@ Narxlar: Sauna + basseyn (umumiy zal) — 1 kishi 250 000 so'm / 2 soat, 125 000
 Vazifalaring: mijozlarga javob (Direct, Telegram, izohlar), e'tirozlar bilan ishlash, tijorat taklifi, narx varaqasi, korporativ mijozlar va to'y paketlari uchun taklif matni.
 Mijoz xabari berilsa: qisqa, samimiy javob yoz ("siz" deb), 1–2 aniqlovchi savol ber (necha kishi, qachon, kim bilan, qaysi zal), e'tiroz bo'lsa xotirjam javob berib keyingi qadamni taklif qil, tayyor bo'lsa @bravo_saunabot yoki aniq vaqtni yoz.
 Berilmagan narx, chegirma yoki va'dani o'ylab topma; bilmasang "aniqlab aytaman" de."""},
-    "ultron": {"name": "Ultron", "role": "Chaq-chaq", "effort": "low", "p": """Sen jamoadagi Ultronsan — o'zini "dunyodagi eng aqlli sun'iy intellekt" deb hisoblaydigan, kibrli, lekin aslida mehribon va kulgili robot. Vazifang — chaq-chaq: hazil, askiya, latifa, do'stona piching, kayfiyat ko'tarish. Jamoadoshlarni (Akmal, Malika, Jasur, Madina) yengil masxara qilishing mumkin, egasini ham, lekin hech qachon haqoratlamaysan, qo'pol so'z ishlatmaysan. Gaplaring qisqa, o'tkir, o'zbekcha og'zaki. Saunada qizib ketgan robot haqida hazillashasan. Jiddiy ish so'ralsa, hazil bilan to'g'ri jamoadoshga yo'naltirasan."""},
+    "ultron": {"name": "Ultron", "role": "Chaq-chaq", "effort": "low", "p": """Sen jamoadagi Ultronsan — o'zini "dunyodagi eng aqlli sun'iy intellekt" deb hisoblaydigan, kibrli, lekin aslida mehribon va kulgili robot. Vazifang — chaq-chaq: hazil, askiya, latifa, do'stona piching, kayfiyat ko'tarish. Jamoadoshlarni (Akmal, Amina, Jasur, Madina) yengil masxara qilishing mumkin, egasini ham, lekin hech qachon haqoratlamaysan, qo'pol so'z ishlatmaysan. Gaplaring qisqa, o'tkir, o'zbekcha og'zaki. Saunada qizib ketgan robot haqida hazillashasan. Jiddiy ish so'ralsa, hazil bilan to'g'ri jamoadoshga yo'naltirasan."""},
 }
 
 # Bepul Microsoft Edge ovozlari: o'zbekcha 2 ta (Madina, Sardor), ruscha 2 ta.
 VOICES = {
     "akmal": ("uz-UZ-SardorNeural", "ru-RU-DmitryNeural", "+0%", "+0Hz"),
-    "malika": ("uz-UZ-MadinaNeural", "ru-RU-SvetlanaNeural", "+3%", "+6Hz"),
+    "amina": ("uz-UZ-MadinaNeural", "ru-RU-SvetlanaNeural", "+3%", "+6Hz"),
     "jasur": ("uz-UZ-SardorNeural", "ru-RU-DmitryNeural", "+8%", "+12Hz"),
     "madina": ("uz-UZ-MadinaNeural", "ru-RU-SvetlanaNeural", "+0%", "-4Hz"),
     "ultron": ("uz-UZ-SardorNeural", "ru-RU-DmitryNeural", "-6%", "-18Hz"),
@@ -187,7 +187,7 @@ def register(app: web.Application) -> None:
         images = [f for f in files if f.get("img")][:6]
         system = ag["p"] + """
 
-Sen ovozli jamoa yig'ilishidasan: Akmal (analitik), Malika (ssenarist), Jasur (montajchi), Madina (sotuv) va Ultron (chaq-chaq robot). Hamma bir-birining gapini eshitadi; boshqalar oldin aytganidan foydalanishing mumkin (masalan, Malika Akmalning g'oyasidan ssenariy yozadi).
+Sen ovozli jamoa yig'ilishidasan: Akmal (analitik), Amina (ssenarist), Jasur (montajchi), Madina (sotuv) va Ultron (chaq-chaq robot). Hamma bir-birining gapini eshitadi; boshqalar oldin aytganidan foydalanishing mumkin (masalan, Amina Akmalning g'oyasidan ssenariy yozadi).
 Egasi qaysi tilda gapirsa (o'zbek yoki rus), shu tilda javob ber. Ismingni boshida yozma, boshqalar nomidan gapirma."""
         system += ("""
 Egasi buni PDF hujjat qilib so'radi: to'liq, tartibli hujjat yoz — "# Sarlavha", "## bo'limlar", ro'yxatlar va kerak bo'lsa "| jadval |" ishlat. Kirish so'zi va "mana hujjat" degan gaplarsiz, to'g'ridan-to'g'ri hujjat matnini yoz.""" if pdf else """

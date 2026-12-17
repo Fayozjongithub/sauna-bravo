@@ -161,6 +161,32 @@ async def _gemini(system, images, text, search, out):
         raise RuntimeError("bo'sh javob: " + json.dumps(last, ensure_ascii=False)[:400])
 
 
+async def _gemini_stt(wav_b64: str, lang: str) -> str:
+    """Ovozni matnga aylantirish (Gemini, bepul). Brauzerning o'z tanish xizmati
+    telefonlarda/Telegram ichida va o'zbek tilida ko'pincha ishlamaydi."""
+    import aiohttp
+    model = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
+    main = "rus" if lang.startswith("ru") else "o'zbek"
+    prompt = (f"Bu audio yozuvni so'zma-so'z matnga aylantir. Asosiy til odatda {main}; o'zbekcha bo'lsa lotin "
+              "yozuvida, ruscha bo'lsa kirillda yoz. Ismlar: Akmal, Amina, Jasur, Madina, Ultron, Bravo. "
+              "Faqat aytilgan gapni yoz — izoh, qo'shtirnoq yoki boshqa hech narsa qo'shma. Nutq bo'lmasa, bo'sh qoldir.")
+    body = {"contents": [{"role": "user", "parts": [{"inline_data": {"mime_type": "audio/wav", "data": wav_b64}},
+                                                    {"text": prompt}]}],
+            "generationConfig": {"maxOutputTokens": 4096}}
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=60)) as s:
+        async with s.post(url, json=body, headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]}) as r:
+            if r.status != 200:
+                raise RuntimeError(f"{r.status} {(await r.text())[:200]}")
+            j = await r.json()
+    out = []
+    for c in j.get("candidates") or []:
+        for p in (c.get("content") or {}).get("parts") or []:
+            if p.get("text") and not p.get("thought"):
+                out.append(p["text"])
+    return " ".join(out).strip().strip('"«»').strip()
+
+
 def register(app: web.Application) -> None:
     async def page(_):
         return web.FileResponse(HERE / "index.html", headers={"Cache-Control": "no-cache"})
@@ -318,6 +344,24 @@ Javob ovoz bilan o'qiladi: og'zaki, tabiiy gapir. Markdown belgilari (#, *, |) i
     app.router.add_post("/jamoa/api/login", login)
     app.router.add_post("/jamoa/api/chat", chat)
     app.router.add_post("/jamoa/api/tts", tts)
+
+    async def stt(req):
+        data = await req.json()
+        if not _authed(data.get("token")):
+            return web.json_response({"error": "Qayta kiring"}, status=401)
+        if not os.getenv("GEMINI_API_KEY"):
+            return web.json_response({"error": "Ovozni tanish uchun serverda GEMINI_API_KEY kerak"}, status=503)
+        audio = str(data.get("audio", ""))
+        if not audio or len(audio) > 8_000_000:
+            return web.json_response({"error": "Ovoz juda uzun yoki bo'sh"}, status=400)
+        try:
+            text = await asyncio.wait_for(_gemini_stt(audio, str(data.get("lang", "uz-UZ"))), timeout=60)
+        except Exception as e:  # noqa: BLE001
+            logging.warning("stt xatosi: %s", str(e)[:300])
+            return web.json_response({"error": "Ovozni tanib bo'lmadi, qayta urinib ko'ring"}, status=502)
+        return web.json_response({"text": text})
+
+    app.router.add_post("/jamoa/api/stt", stt)
 
 
 _C2L = dict(zip("абвгдеёжзийклмнопрстуфхцчшъыьэюяўқғҳ",

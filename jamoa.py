@@ -354,10 +354,16 @@ Javob ovoz bilan o'qiladi: og'zaki, tabiiy gapir. Markdown belgilari (#, *, |) i
         audio = str(data.get("audio", ""))
         if not audio or len(audio) > 8_000_000:
             return web.json_response({"error": "Ovoz juda uzun yoki bo'sh"}, status=400)
-        try:
-            text = await asyncio.wait_for(_gemini_stt(audio, str(data.get("lang", "uz-UZ"))), timeout=60)
-        except Exception as e:  # noqa: BLE001
-            logging.warning("stt xatosi: %s", str(e)[:300])
+        text, e = None, None
+        for attempt in range(3):  # Gemini ba'zan vaqtincha band bo'ladi — qayta urinamiz
+            try:
+                text = await asyncio.wait_for(_gemini_stt(audio, str(data.get("lang", "uz-UZ"))), timeout=45)
+                break
+            except Exception as err:  # noqa: BLE001
+                e = err
+                logging.warning("stt xatosi (%s): %s", attempt + 1, str(err)[:300])
+                await asyncio.sleep(1 + attempt)
+        if text is None:
             return web.json_response({"error": "Ovozni tanib bo'lmadi, qayta urinib ko'ring",
                                       "detail": f"{type(e).__name__}: {str(e)[:200]}"}, status=502)
         return web.json_response({"text": text})

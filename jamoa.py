@@ -358,7 +358,8 @@ Javob ovoz bilan o'qiladi: og'zaki, tabiiy gapir. Markdown belgilari (#, *, |) i
             text = await asyncio.wait_for(_gemini_stt(audio, str(data.get("lang", "uz-UZ"))), timeout=60)
         except Exception as e:  # noqa: BLE001
             logging.warning("stt xatosi: %s", str(e)[:300])
-            return web.json_response({"error": "Ovozni tanib bo'lmadi, qayta urinib ko'ring"}, status=502)
+            return web.json_response({"error": "Ovozni tanib bo'lmadi, qayta urinib ko'ring",
+                                      "detail": f"{type(e).__name__}: {str(e)[:200]}"}, status=502)
         return web.json_response({"text": text})
 
     app.router.add_post("/jamoa/api/stt", stt)

@@ -9,6 +9,7 @@ Kerakli muhit o'zgaruvchilari (Render → Environment):
   JAMOA_PASSWORD      — kirish paroli (ixtiyoriy; bo'lmasa standart parol ishlaydi)
   JAMOA_DAILY_LIMIT   — kuniga nechta savol (ixtiyoriy, standart 300) — hisobni himoya qiladi
 """
+import asyncio
 import base64
 import datetime as dt
 import hashlib
@@ -102,6 +103,9 @@ def _clean(t: str) -> str:
     return re.sub(r"\n{2,}", "\n", t).strip()
 
 
+_TTS_CACHE: dict = {}  # oxirgi 80 ta ovoz (qayta ▶ bosilganda darhol chiqadi)
+
+
 class _UseGemini(Exception):
     pass
 
@@ -123,7 +127,7 @@ async def _gemini(system, images, text, search, out):
         body["tools"] = [{"google_search": {}}]
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent?alt=sse"
     srcs = []
-    timeout = aiohttp.ClientTimeout(total=180)
+    timeout = aiohttp.ClientTimeout(total=120)
     async with aiohttp.ClientSession(timeout=timeout) as s:
         async with s.post(url, json=body, headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]}) as r:
             if r.status != 200:
@@ -234,10 +238,12 @@ Javob ovoz bilan o'qiladi: og'zaki, tabiiy gapir. Markdown belgilari (#, *, |) i
                           betas=["server-side-fallback-2026-07-01"], extra_body={"fallbacks": "default"})
                 if tools:
                     kw["tools"] = tools
-                async with client.beta.messages.stream(**kw) as stream:
-                    async for delta in stream.text_stream:
-                        await out({"d": delta})
-                    final = await stream.get_final_message()
+                async def run_once(kw=kw):
+                    async with client.beta.messages.stream(**kw) as stream:
+                        async for delta in stream.text_stream:
+                            await out({"d": delta})
+                        return await stream.get_final_message()
+                final = await asyncio.wait_for(run_once(), timeout=300)  # 5 daqiqadan oshsa — to'xtatamiz
                 for b in final.content:
                     if getattr(b, "type", "") == "web_search_tool_result" and isinstance(getattr(b, "content", None), list):
                         for r in b.content:
@@ -279,16 +285,33 @@ Javob ovoz bilan o'qiladi: og'zaki, tabiiy gapir. Markdown belgilari (#, *, |) i
         voice = ru if cyr > len(text) * 0.3 and not re.search(r"[ўқғҳЎҚҒҲ]", text) else uz
         if voice == uz and cyr > len(text) * 0.3:
             text = _cyr_to_lat(text)  # o'zbek kirillchasi — lotin ovozi yaxshiroq o'qiydi
-        try:
+        key = (voice, rate, pitch, text)
+        if key in _TTS_CACHE:
+            _TTS_CACHE[key] = _TTS_CACHE.pop(key)  # yaqinda ishlatilgan — oxiriga
+            return web.Response(body=_TTS_CACHE[key], content_type="audio/mpeg")
+
+        async def make():
             com = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch)
             buf = bytearray()
             async for chunk in com.stream():
                 if chunk.get("type") == "audio":
                     buf.extend(chunk["data"])
-        except Exception as e:  # noqa: BLE001
-            logging.warning("tts xatosi: %s", e)
+            return bytes(buf)
+
+        audio = b""
+        for attempt in range(2):  # ovoz xizmati ba'zan qotadi — 25 s kutib, bir marta qayta urinamiz
+            try:
+                audio = await asyncio.wait_for(make(), timeout=25)
+                if audio:
+                    break
+            except Exception as e:  # noqa: BLE001
+                logging.warning("tts xatosi (%s-urinish): %s", attempt + 1, e)
+        if not audio:
             return web.json_response({"error": "Ovoz xizmati javob bermadi"}, status=502)
-        return web.Response(body=bytes(buf), content_type="audio/mpeg")
+        _TTS_CACHE[key] = audio
+        while len(_TTS_CACHE) > 80:
+            _TTS_CACHE.pop(next(iter(_TTS_CACHE)))
+        return web.Response(body=audio, content_type="audio/mpeg")
 
     app.router.add_get("/jamoa", page)
     app.router.add_get("/jamoa/", page)

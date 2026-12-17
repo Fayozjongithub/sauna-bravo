@@ -199,32 +199,50 @@ const SILENT="data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYzLjE2LjE
 let unlocked=false;
 function unlockAudio(){if(unlocked)return;unlocked=true;player.src=SILENT;player.play().catch(()=>{unlocked=false})}
 function stopSpeak(){speakId++;queue=[];player.pause();playing=false;team()}
-function chunks(t){
-  const c=[];let cur="";
-  for(const s of t.replace(/[#*_`>|]/g,"").split(/(?<=[.!?\n])\s+/)){if((cur+" "+s).length>350&&cur){c.push(cur);cur=s}else cur=(cur?cur+" ":"")+s}
-  if(cur.trim())c.push(cur);return c.slice(0,30);
-}
 async function fetchTts(text,id){
-  const r=await fetch("/jamoa/api/tts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token,text,agent:id})});
-  if(r.status===401){relogin();throw 0}
-  if(!r.ok)throw new Error("tts");
-  return URL.createObjectURL(await r.blob());
-}
-async function speak(text,id,force){
-  if(!st.voice&&!force)return;
-  stopSpeak();const my=++speakId;team(id);
-  const parts=chunks(text);
-  const urls=parts.map((p,i)=>i<2?fetchTts(p,id):null);
-  for(let i=0;i<parts.length;i++){
-    if(my!==speakId)return;
-    if(i+2<parts.length)urls[i+2]=fetchTts(parts[i+2],id);
-    let u;try{u=await urls[i]}catch(e){status("Ovoz xizmati javob bermadi");break}
-    if(my!==speakId)return;
-    await new Promise(res=>{player.onended=res;player.onerror=res;player.src=u;player.play().catch(()=>{status("Eshitish uchun ▶ ni bosing");res()})});
-    URL.revokeObjectURL(u);
+  for(let a=0;a<2;a++){ /* sekin internetda qotmasin: 30 s kutib, bir marta qayta urinamiz */
+    const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),30000);
+    try{
+      const r=await fetch("/jamoa/api/tts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token,text,agent:id}),signal:ctl.signal});
+      if(r.status===401){relogin();return null}
+      if(r.status===204)return null;
+      if(r.ok)return URL.createObjectURL(await r.blob());
+    }catch(e){}finally{clearTimeout(tm)}
   }
-  if(my===speakId)team();
+  return "ERR";
 }
+const playUrl=u=>new Promise(res=>{player.onended=res;player.onerror=res;player.src=u;player.play().catch(()=>{status("Eshitish uchun ▶ ni bosing");res()})});
+/* Oqimli ovoz: javob yozilayotganda birinchi gap tayyor bo'lishi bilan gapira boshlaydi */
+function speaker(id,force){
+  const dummy={push(){},end(){}};
+  if(!st.voice&&!force)return dummy;
+  stopSpeak();const my=++speakId;team(id);
+  let pend="",q=[],fin=false,made=0,wake=null;
+  const add=t=>{if(made>=40||!t.trim())return;q.push(fetchTts(t.trim(),id));made++};
+  const cut=force=>{
+    const parts=pend.split(/(?<=[.!?…])\s+/);
+    let tail=force?"":parts.pop();let cur="";
+    for(const x of parts){cur=cur?cur+" "+x:x;if(cur.length>=(made?260:60)){add(cur);cur=""}}
+    if(tail.length>500){const k=tail.lastIndexOf(" ",400);add(cur+" "+tail.slice(0,k>0?k:400));cur="";tail=tail.slice(k>0?k:400)}
+    if(force){add(cur);cur=""}
+    pend=(cur?cur+" ":"")+tail;
+    if(wake){wake();wake=null}
+  };
+  (async()=>{
+    for(let i=0;;i++){
+      while(i>=q.length){if(fin){if(my===speakId)team();return}await new Promise(r=>wake=r);if(my!==speakId)return}
+      const u=await q[i];if(my!==speakId){if(u&&u!=="ERR")URL.revokeObjectURL(u);return}
+      if(u==="ERR"){status("Ovoz xizmati javob bermadi — matnni o'qing yoki ▶ ni bosing");continue}
+      if(!u)continue;
+      await playUrl(u);URL.revokeObjectURL(u);
+    }
+  })();
+  return{
+    push(t){if(my!==speakId)return;pend+=t.replace(/[#*_`>|]/g," ").replace(/[ \t]+/g," ");cut(false)},
+    end(){if(my!==speakId)return;cut(true);fin=true;if(wake){wake();wake=null}}
+  };
+}
+function speak(text,id,force){const sp=speaker(id,force);sp.push(text);sp.end()}
 
 /* ---------- mikrofon: brauzer nutqni tanish ---------- */
 const SR=self.SpeechRecognition||self.webkitSpeechRecognition;
@@ -319,6 +337,7 @@ async function send(){
   const search=wantsSearch(text,a);
   status(search?`${a.name} internetdan qidirmoqda…`:`${a.name} o'ylayapti…`);
   let out="",src=null,err="";
+  const sp=pdf?{push(){},end(){}}:speaker(id);
   try{
     const r=await fetch("/jamoa/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token,agent:id,text,history,files:att,pdf,search})});
     if(r.status===401){relogin();return}
@@ -330,16 +349,16 @@ async function send(){
       let n;while((n=buf.indexOf("\n"))>=0){
         const line=buf.slice(0,n);buf=buf.slice(n+1);if(!line.trim())continue;
         let o;try{o=JSON.parse(line)}catch(e){continue}
-        if(o.d){out+=o.d;st.msgs[idx].t=out;const b=$("b"+idx);if(b){b.textContent=out;b.scrollIntoView({block:"end"})}}
+        if(o.d){out+=o.d;sp.push(o.d);st.msgs[idx].t=out;const b=$("b"+idx);if(b){b.textContent=out;b.scrollIntoView({block:"end"})}}
         if(o.src)src=o.src;if(o.err)err=o.err;
       }
     }
     if(err&&!out)throw new Error(err);
     st.msgs[idx].t=out||"…";if(src)st.msgs[idx].src=src;
     save();render();status(err?"Javob to'liq kelmadi: "+err:"");
-    if(pdf){speak("PDF tayyor.",id);makePdf(out,a)}else speak(out,id);
+    if(pdf){speak("PDF tayyor.",id);makePdf(out,a)}else sp.end();
   }catch(e){
-    st.msgs[idx].t=out||"Javob olib bo'lmadi.";save();render();status("Xatolik: "+(e?.message||"internet aloqasini tekshiring"));
+    sp.end();st.msgs[idx].t=out||"Javob olib bo'lmadi.";save();render();status("Xatolik: "+(e?.message||"internet aloqasini tekshiring"));
   }finally{busy=false}
 }
 

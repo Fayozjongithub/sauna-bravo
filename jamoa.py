@@ -125,17 +125,27 @@ async def _gemini(system, images, text, search, out):
             "generationConfig": {"maxOutputTokens": 8192}}
     if search:
         body["tools"] = [{"google_search": {}}]
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent?alt=sse"
     srcs = []
-    timeout = aiohttp.ClientTimeout(total=120)
-    async with aiohttp.ClientSession(timeout=timeout) as s:
-        async with s.post(url, json=body, headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]}) as r:
-            if r.status != 200:
-                raise RuntimeError(f"{r.status} {(await r.text())[:250]}")
-            buf = b""
+    raw, errs = None, []
+    async with aiohttp.ClientSession() as s:
+        # Model band bo'lsa (503) keyingi bepul modelga o'tamiz
+        for mdl in dict.fromkeys([model, "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"]):
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{mdl}:streamGenerateContent?alt=sse"
+            try:
+                async with s.post(url, json=body, headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]},
+                                  timeout=aiohttp.ClientTimeout(total=90)) as r:
+                    if r.status == 200:
+                        raw = await r.read()
+                        break
+                    errs.append(f"{mdl}: {r.status} {(await r.text())[:120]}")
+            except Exception as e:  # noqa: BLE001
+                errs.append(f"{mdl}: {type(e).__name__}")
+    if raw is None:
+        raise RuntimeError("; ".join(errs)[:400])
+    if True:
+        if True:
             got = [False]
             last = {}
-            raw = await r.read()
             for line in raw.split(b"\n"):
                 line = line.strip()
                 if not line.startswith(b"data:"):
@@ -173,12 +183,24 @@ async def _gemini_stt(wav_b64: str, lang: str) -> str:
     body = {"contents": [{"role": "user", "parts": [{"inline_data": {"mime_type": "audio/wav", "data": wav_b64}},
                                                     {"text": prompt}]}],
             "generationConfig": {"maxOutputTokens": 4096}}
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=60)) as s:
-        async with s.post(url, json=body, headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]}) as r:
-            if r.status != 200:
-                raise RuntimeError(f"{r.status} {(await r.text())[:200]}")
-            j = await r.json()
+    # Bitta model band bo'lsa (503 "high demand") kutib o'tirmay keyingisiga o'tamiz.
+    models = [m for m in dict.fromkeys([os.getenv("GEMINI_STT_MODEL", "gemini-flash-lite-latest"), model,
+                                        "gemini-2.5-flash-lite", "gemini-2.5-flash"]) if m]
+    j, errs = None, []
+    async with aiohttp.ClientSession() as s:
+        for m in models:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent"
+            try:
+                async with s.post(url, json=body, headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]},
+                                  timeout=aiohttp.ClientTimeout(total=20)) as r:
+                    if r.status == 200:
+                        j = await r.json()
+                        break
+                    errs.append(f"{m}: {r.status}")
+            except Exception as e:  # noqa: BLE001
+                errs.append(f"{m}: {type(e).__name__}")
+    if j is None:
+        raise RuntimeError("; ".join(errs))
     out = []
     for c in j.get("candidates") or []:
         for p in (c.get("content") or {}).get("parts") or []:
@@ -355,9 +377,9 @@ Javob ovoz bilan o'qiladi: og'zaki, tabiiy gapir. Markdown belgilari (#, *, |) i
         if not audio or len(audio) > 8_000_000:
             return web.json_response({"error": "Ovoz juda uzun yoki bo'sh"}, status=400)
         text, e = None, None
-        for attempt in range(3):  # Gemini ba'zan vaqtincha band bo'ladi — qayta urinamiz
+        for attempt in range(2):  # har urinishda bir nechta model sinaladi
             try:
-                text = await asyncio.wait_for(_gemini_stt(audio, str(data.get("lang", "uz-UZ"))), timeout=45)
+                text = await asyncio.wait_for(_gemini_stt(audio, str(data.get("lang", "uz-UZ"))), timeout=90)
                 break
             except Exception as err:  # noqa: BLE001
                 e = err

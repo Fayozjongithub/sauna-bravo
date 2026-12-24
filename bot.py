@@ -860,10 +860,20 @@ async def cmd_export(m: Message):
 # ═════════════ eslatma va baho ═════════════
 
 async def scheduler(bot: Bot):
-    """Har daqiqada: 2 soat oldin eslatma, tashrifdan 1 soat keyin baho so'rash."""
+    """2 soat oldin eslatma, tashrifdan 1 soat keyin baho so'rash.
+
+    Bazaga faqat bron o'zgarganda yoki navbatdagi xabar vaqti kelganda murojaat qiladi —
+    har daqiqada so'rash Neon'ni uxlatmay, oylik bepul limitni tugatib qo'ygan edi.
+    """
+    before, after = timedelta(hours=cfg.REMIND_BEFORE_HOURS), timedelta(hours=1)
+    wake = now()
     while True:
+        if now() < wake and not db.bookings_changed.is_set():
+            await asyncio.sleep(30)
+            continue
+        db.bookings_changed.clear()
         try:
-            for b in db.due_reminders(now(), timedelta(hours=cfg.REMIND_BEFORE_HOURS)):
+            for b in db.due_reminders(now(), before):
                 db.set_field(b["id"], "reminded", 1)
                 lang = b["lang"] or DEFAULT
                 start = datetime.fromisoformat(b["start"])
@@ -871,14 +881,17 @@ async def scheduler(bot: Bot):
                 await tell_user(bot, b, t(lang, "remind", when=when, time=f"{start:%H:%M}", room=rname(b["room"], lang),
                                           people=t(lang, "people_n", n=b["people"]), phone=cfg.PHONE),
                                 ikb(map_buttons(lang)) if cfg.LOCATION else None)
-            for b in db.due_reviews(now(), timedelta(hours=1)):
+            for b in db.due_reviews(now(), after):
                 db.set_field(b["id"], "asked_review", 1)
                 lang = b["lang"] or DEFAULT
                 await tell_user(bot, b, t(lang, "review_q", name=escape(b["name"])),
                                 ikb([[("⭐" * n, f"rate:{b['id']}:{n}")] for n in range(5, 0, -1)]))
+            limit = now() + timedelta(hours=6)  # ehtiyot uchun kuniga bir necha marta baribir tekshiramiz
+            wake = min(db.next_event(now(), before, after) or limit, limit)
         except Exception:
             logging.exception("Scheduler xatosi")
-        await asyncio.sleep(60)
+            wake = now() + timedelta(minutes=5)
+        await asyncio.sleep(30)
 
 
 @router.callback_query(F.data.startswith("rate:"))

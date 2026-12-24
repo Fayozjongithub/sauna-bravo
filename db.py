@@ -48,7 +48,8 @@ def _pg_pool():
     with _lock:
         if _pool is None:
             from psycopg_pool import ConnectionPool
-            _pool = ConnectionPool(DATABASE_URL, min_size=1, max_size=4, kwargs={"autocommit": True},
+            # min_size=0: bo'sh turganda ulanish yopiladi — Neon uxlaydi va bepul soatlar sarflanmaydi
+            _pool = ConnectionPool(DATABASE_URL, min_size=0, max_size=4, max_idle=120, kwargs={"autocommit": True},
                                    check=ConnectionPool.check_connection, open=True)
     return _pool
 
@@ -61,8 +62,11 @@ class _Conn:
     """Kichik o'ram: ? belgilarini moslaydi va Row qaytaradi."""
     def __init__(self, raw):
         self.raw = raw
+        self.wrote = False
 
     def run(self, q, args=()):
+        if q.lstrip().startswith(("INSERT INTO bookings", "UPDATE bookings")):
+            self.wrote = True
         cur = self.raw.cursor()
         cur.execute(_sql(q), tuple(args))
         return cur
@@ -82,9 +86,21 @@ class _Conn:
         return self.run(q, args).rowcount
 
 
+# Bronlar o'zgarganda qo'yiladi: eslatmalar jadvali bazani har daqiqada emas, faqat kerak bo'lganda o'qiydi
+bookings_changed = threading.Event()
+
+
 @contextmanager
 def conn(tx=False):
     """tx=True — bitta tranzaksiya (yozish qulfi bilan)."""
+    with _conn(tx) as c:
+        yield c
+    if c.wrote:
+        bookings_changed.set()  # saqlangandan keyin
+
+
+@contextmanager
+def _conn(tx=False):
     if PG:
         with _pg_pool().connection() as raw:
             if tx:
@@ -433,6 +449,17 @@ def due_reviews(now: datetime, after: timedelta):
     with conn() as c:
         return c.rows("SELECT * FROM bookings WHERE status='confirmed' AND asked_review=0 AND user_id<>0 AND \"end\" <= ? AND \"end\" > ?",
                       ((now - after).isoformat(timespec="minutes"), (now - timedelta(days=1)).isoformat(timespec="minutes")))
+
+
+def next_event(now: datetime, before: timedelta, after: timedelta) -> datetime | None:
+    """Keyingi eslatma yoki baho so'rash vaqti (bo'lmasa None)."""
+    with conn() as c:
+        s = c.one("SELECT MIN(start) FROM bookings WHERE status='confirmed' AND reminded=0 AND user_id<>0 AND start > ?",
+                  (now.isoformat(timespec="minutes"),))[0]
+        e = c.one("SELECT MIN(\"end\") FROM bookings WHERE status='confirmed' AND asked_review=0 AND user_id<>0 AND \"end\" > ?",
+                  ((now - timedelta(days=1)).isoformat(timespec="minutes"),))[0]
+    times = ([datetime.fromisoformat(s) - before] if s else []) + ([datetime.fromisoformat(e) + after] if e else [])
+    return min(times) if times else None
 
 
 def all_rows():

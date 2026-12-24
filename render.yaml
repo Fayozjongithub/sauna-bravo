@@ -10,10 +10,6 @@ services:
     startCommand: python bot.py
     healthCheckPath: /health
     autoDeploy: true
-    disk:
-      name: bravo-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: BOT_TOKEN
         sync: false        # Render so'raydi — @BotFather tokeni

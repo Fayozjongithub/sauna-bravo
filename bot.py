@@ -1313,14 +1313,31 @@ async def keep_awake(url: str):
             logging.warning("keep-alive xatosi: %s", e)
 
 
+async def maintenance():
+    """Disk yo'q payt: bron qabul qilinmaydi. 503 — Telegram xabarlarni saqlab, keyin qayta yuboradi."""
+    page = ("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
+            "<body style='font:18px sans-serif;text-align:center;padding:20vh 24px'>"
+            f"Texnik ishlar ketmoqda, tez orada qaytamiz.<br>Bron uchun: {cfg.PHONE}")
+
+    async def busy(_):
+        return web.Response(status=503, text=page, content_type="text/html")
+    app = web.Application()
+    app.router.add_get("/health", lambda _: web.Response(text="ok"))
+    app.router.add_route("*", "/{path:.*}", busy)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    await web.TCPSite(runner, "0.0.0.0", int(os.getenv("PORT", "8080"))).start()
+    await asyncio.Event().wait()
+
+
 async def main():
     global WEBAPP_URL, BOT_USERNAME
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    if os.getenv("RENDER") and not db.PG and not os.path.ismount(db.DB_PATH.parent):
+        logging.error("Doimiy disk ulanmagan: %s — bronlar o'chib ketadi, faqat texnik sahifa ishlaydi", db.DB_PATH.parent)
+        return await maintenance()
     db.init()
     logging.info("Baza: %s", "Postgres (doimiy)" if db.PG else f"SQLite fayl {db.DB_PATH}")
-    if os.getenv("RENDER") and not db.PG and not os.path.ismount(db.DB_PATH.parent):
-        # Disk ulanmagan bo'lsa bronlar jimgina yo'qolgandan ko'ra ishga tushmagan ma'qul
-        raise SystemExit(f"Doimiy disk ulanmagan: {db.DB_PATH.parent} — bronlar o'chib ketadi, bot to'xtatildi.")
     bot = Bot(cfg.BOT_TOKEN, default=DefaultBotProperties(parse_mode="HTML"))
     BOT_USERNAME = (await bot.me()).username
     dp = Dispatcher()

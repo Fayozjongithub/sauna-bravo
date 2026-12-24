@@ -1,10 +1,10 @@
 # Render "Blueprint": Render shu faylni o'qib, xizmatni o'zi yaratadi.
-# Bepul tarif. Bronlar Neon (bepul Postgres) bazasida saqlanadi — server qayta ishga tushsa ham o'chmaydi.
+# Pullik tarif ($7/oy). Bronlar Neon (bepul Postgres) bazasida saqlanadi — server qayta ishga tushsa ham o'chmaydi.
 services:
   - type: web
     name: bravo-sauna-bot
     runtime: python
-    plan: free
+    plan: 0.5c-512mb   # $7/oy: soat limiti yo'q, uxlamaydi
     region: frankfurt
     buildCommand: pip install -r requirements.txt
     startCommand: python bot.py

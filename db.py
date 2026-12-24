@@ -1,6 +1,7 @@
 ﻿"""Bronlar bazasi: kompyuterda SQLite fayl, serverda Postgres (Neon, bepul).
 
-DATABASE_URL (postgresql://...) berilsa — Postgres, aks holda bookings.db (SQLite).
+DATA_DIR berilsa — o'sha papkadagi (Render'da doimiy disk) bookings.db;
+aks holda DATABASE_URL (postgresql://...) bo'lsa — Postgres, bo'lmasa bot papkasidagi bookings.db.
 Barcha so'rovlar ikkala bazada bir xil ishlaydi.
 """
 import os
@@ -11,7 +12,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 DATABASE_URL = os.getenv("DATABASE_URL", "")
-PG = DATABASE_URL.startswith(("postgres://", "postgresql://"))
+# DATA_DIR (doimiy disk) berilsa — SQLite ustun turadi, DATABASE_URL e'tiborga olinmaydi
+PG = not os.getenv("DATA_DIR") and DATABASE_URL.startswith(("postgres://", "postgresql://"))
 DB_PATH = (Path(os.environ["DATA_DIR"]) / "bookings.db") if os.getenv("DATA_DIR") else Path(__file__).with_name("bookings.db")
 
 ACTIVE = ("pending", "confirmed")

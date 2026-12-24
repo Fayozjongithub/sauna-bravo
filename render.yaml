@@ -1,5 +1,5 @@
 # Render "Blueprint": Render shu faylni o'qib, xizmatni o'zi yaratadi.
-# Pullik tarif ($7/oy). Bronlar Neon (bepul Postgres) bazasida saqlanadi — server qayta ishga tushsa ham o'chmaydi.
+# Pullik tarif ($7/oy) + 1 GB disk ($0.25/oy). Bronlar shu diskda (SQLite) saqlanadi — server qayta ishga tushsa ham o'chmaydi.
 services:
   - type: web
     name: bravo-sauna-bot
@@ -10,13 +10,19 @@ services:
     startCommand: python bot.py
     healthCheckPath: /health
     autoDeploy: true
+    disk:
+      name: bravo-data
+      mountPath: /var/data
+      sizeGB: 1
     envVars:
       - key: BOT_TOKEN
         sync: false        # Render so'raydi — @BotFather tokeni
       - key: ADMIN_KEY
         sync: false        # Render so'raydi — maxfiy admin kaliti
       - key: DATABASE_URL
-        sync: false        # Render so'raydi — Neon'dagi postgresql://... manzil
+        sync: false        # Eski Neon bazasi; DATA_DIR bor ekan ishlatilmaydi
+      - key: DATA_DIR
+        value: /var/data   # bronlar bazasi shu diskda
       - key: PYTHON_VERSION
         value: 3.12.7
       - key: PYTHONIOENCODING

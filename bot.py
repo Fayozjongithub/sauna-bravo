@@ -161,13 +161,16 @@ def schedule_text(room: str, lang: str = "uz") -> str:
     return " · ".join(f"{t(lang, 'sched_gender', g=GENDERS[lang][g])} {a} – {b}" for g, (a, b) in sched.items())
 
 
-def day_slots(room: str, gender: str | None, day: datetime) -> list[tuple[int, list[int]]]:
-    """Bo'sh boshlanish vaqtlari: [(daqiqa, [mumkin bo'lgan soatlar]), ...]."""
+def day_grid(room: str, gender: str | None, day: datetime, gap: int = cfg.CLEANUP_MIN, skip: int = 0) -> list[tuple[int, list[int]]]:
+    """Kunning hali o'tmagan har bir boshlanish vaqti: [(daqiqa, [mumkin bo'lgan soatlar]), ...]. Bo'sh ro'yxat = BAND.
+
+    gap — bronlar orasidagi tanaffus (admin uchun 0), skip — ko'chirilayotgan bronning o'zi (hisobga olinmaydi).
+    """
     w = window(room, gender)
     if not w:
         return []
     ws, we = w
-    busy = db.intervals(room, day + timedelta(minutes=ws), day + timedelta(minutes=we))
+    busy = db.intervals(room, day + timedelta(minutes=ws), day + timedelta(minutes=we), gap, skip)
     t_now = now()
     out = []
     for s in range(ws, we - min(cfg.DURATIONS) * 60 + 1, cfg.SLOT_STEP_MIN):
@@ -179,9 +182,13 @@ def day_slots(room: str, gender: str | None, day: datetime) -> list[tuple[int, l
             end = start + timedelta(hours=d)
             if s + d * 60 <= we and all(not (start < be and bs < end) for bs, be in busy):
                 durs.append(d)
-        if durs:
-            out.append((s, durs))
+        out.append((s, durs))
     return out
+
+
+def day_slots(*args, **kw) -> list[tuple[int, list[int]]]:
+    """Faqat bo'sh boshlanish vaqtlari."""
+    return [(s, durs) for s, durs in day_grid(*args, **kw) if durs]
 
 
 def extra_people(room_key: str, people: int) -> int:
@@ -340,7 +347,7 @@ async def create_booking(bot: Bot, *, user_id, username, name, phone, room, gend
     _, final = price_for(room, hours, people, disc)
     end = start + timedelta(hours=hours)
     bid = db.add_if_free(
-        user_id=user_id, username=username, name=name, phone=phone, room=room, gender=gender,
+        gap=cfg.CLEANUP_MIN, user_id=user_id, username=username, name=name, phone=phone, room=room, gender=gender,
         start=start.isoformat(timespec="minutes"), end=end.isoformat(timespec="minutes"), people=people,
         price=final, created=now().isoformat(timespec="minutes"), instagram=instagram, discount=disc,
         insta_status=insta_status if instagram else None, lang=lang,
@@ -595,7 +602,7 @@ async def move_day(c: CallbackQuery):
         await c.answer(t(lang, "cannot_cancel"), show_alert=True)
         return
     day, h = datetime.strptime(ds, "%Y%m%d"), hours_of(b)
-    slots = [s for s, durs in day_slots(b["room"], b["gender"], day) if h in durs]
+    slots = [s for s, durs in day_slots(b["room"], b["gender"], day, skip=b["id"]) if h in durs]
     if not slots:
         await c.answer(t(lang, "move_none"), show_alert=True)
         return
@@ -616,7 +623,8 @@ async def move_time(c: CallbackQuery, bot: Bot):
     old = f"{datetime.fromisoformat(b['start']):%d.%m %H:%M}"
     start = datetime.strptime(ds, "%Y%m%d") + timedelta(minutes=int(s))
     end = start + timedelta(hours=hours_of(b))
-    if start <= now() or not db.move_if_free(b["id"], start.isoformat(timespec="minutes"), end.isoformat(timespec="minutes")):
+    if start <= now() or not db.move_if_free(b["id"], start.isoformat(timespec="minutes"), end.isoformat(timespec="minutes"),
+                                             gap=cfg.CLEANUP_MIN):
         await c.answer(t(lang, "move_fail"), show_alert=True)
         return
     b = db.get(b["id"])
@@ -1009,7 +1017,10 @@ def make_web_app(bot: Bot) -> web.Application:
         if room not in cfg.ROOMS or gender not in cfg.GENDERS or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
             return err("bad request")
         day = datetime.strptime(date, "%Y-%m-%d")
-        return web.json_response({"slots": [{"start": s, "durations": d} for s, d in day_slots(room, gender, day)]})
+        # admin=1 — tanaffussiz (telefon orqali kelgan ketma-ket bronlarni ham kiritish mumkin)
+        grid = day_grid(room, gender, day, gap=0 if req.query.get("admin") else cfg.CLEANUP_MIN)
+        return web.json_response({"slots": [{"start": s, "durations": d} for s, d in grid if d],
+                                  "busy": [s for s, d in grid if not d]})
 
     async def api_lang(req):
         d, user = await body_user(req)
@@ -1155,7 +1166,7 @@ def make_web_app(bot: Bot) -> web.Application:
             return err("Ma'lumotlar to'liq emas")
         if not day or not 1 <= people <= cfg.ROOMS[room]["capacity"]:
             return err("Sana yoki kishi soni noto'g'ri")
-        if hours not in dict(day_slots(room, gender, day)).get(start_min, []):
+        if hours not in dict(day_slots(room, gender, day, gap=0)).get(start_min, []):
             return err("Bu vaqt band yoki seansga to'g'ri kelmaydi", 409)
         name = str(d.get("name") or "").strip()[:60] or "Mijoz"
         phone = str(d.get("phone") or "").strip()[:30] or "—"

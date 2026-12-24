@@ -79,7 +79,7 @@ ROOMS = {
                  "en": "Hot sauna and cool pool — both included"},
         "pricing": "per_person",
         "price_2h": 250_000,
-        "capacity": 10,
+        "capacity": 5,             # bitta bronda ko'pi bilan 5 kishi; bron butun vaqtni band qiladi
         "schedule": {"erkak": ("17:30", "23:00"), "ayol": ("08:00", "16:00")},
     },
     "premium": {
@@ -111,7 +111,8 @@ INCLUDED = [
      "en": "Shampoo, shower gel, hair conditioner, liquid soap"},
 ]
 
-DURATIONS = [1, 2]   # tanlanadigan soatlar
+DURATIONS = [1, 2, 3, 4]   # tanlanadigan soatlar (narx = 2 soat narxi / 2 × soat)
+CLEANUP_MIN = 30     # bronlar orasidagi tozalash tanaffusi (daqiqa). Admin qo'shgan bronga majburiy emas
 SLOT_STEP_MIN = 30   # boshlanish vaqtlari qadami (daqiqa): 17:30, 18:00, 18:30 ...
 DAYS_AHEAD = 7
 

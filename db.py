@@ -336,7 +336,18 @@ def use_invite(token: str, user_id: int, not_before: datetime):
 
 
 # ───────────── bronlar ─────────────
-def add_if_free(**b) -> int | None:
+def _shift(iso: str, minutes: int) -> str:
+    return (datetime.fromisoformat(iso) + timedelta(minutes=minutes)).isoformat(timespec="minutes")
+
+
+def _clash(c: _Conn, room: str, start: str, end: str, gap: int = 0, skip: int = 0) -> int:
+    """Kesishadigan faol yozuvlar soni. gap — bronlar orasidagi tanaffus (yopilgan vaqtga qo'llanmaydi)."""
+    return c.one("SELECT COUNT(*) FROM bookings WHERE room=? AND id<>? AND status IN (?,?) AND "
+                 "((start < ? AND \"end\" > ?) OR (COALESCE(source,'')<>'block' AND start < ? AND \"end\" > ?))",
+                 (room, skip, *ACTIVE, end, start, _shift(end, gap), _shift(start, -gap)))[0]
+
+
+def add_if_free(gap: int = 0, **b) -> int | None:
     """Band qilish ALGORITMI: tekshirish va yozish bitta qulflangan tranzaksiyada.
 
     Ikki kishi bir vaqtda bossa ham faqat birinchisi o'tadi, ikkinchisi None oladi (vaqt band).
@@ -348,9 +359,7 @@ def add_if_free(**b) -> int | None:
     b.setdefault("status", "pending")   # admin qo'shgani / yopilgan vaqt — darhol 'confirmed'
     with conn(tx=True) as c:
         _lock_room(c, b["room"])
-        clash = c.one("SELECT COUNT(*) FROM bookings WHERE room=? AND status IN (?,?) AND start < ? AND \"end\" > ?",
-                      (b["room"], *ACTIVE, b["end"], b["start"]))[0]
-        if clash:
+        if _clash(c, b["room"], b["start"], b["end"], gap):
             return None
         vals = (b["user_id"], b["username"], b["name"], b["phone"], b["room"], b["start"], b["end"], b["people"],
                 b["price"], b["status"], b["created"], b["instagram"], b["discount"], b["gender"],
@@ -361,16 +370,14 @@ def add_if_free(**b) -> int | None:
         return c.run(q, vals).lastrowid
 
 
-def move_if_free(booking_id: int, start: str, end: str) -> bool:
+def move_if_free(booking_id: int, start: str, end: str, gap: int = 0) -> bool:
     """Bronni boshqa vaqtga ko'chirish — xuddi band qilishdek qulf ostida, o'zini hisobga olmay tekshiradi."""
     with conn(tx=True) as c:
         b = c.one("SELECT room FROM bookings WHERE id=?", (booking_id,))
         if not b:
             return False
         _lock_room(c, b[0])
-        clash = c.one("SELECT COUNT(*) FROM bookings WHERE room=? AND id<>? AND status IN (?,?) AND start < ? AND \"end\" > ?",
-                      (b[0], booking_id, *ACTIVE, end, start))[0]
-        if clash:
+        if _clash(c, b[0], start, end, gap, skip=booking_id):
             return False
         return c.count("UPDATE bookings SET start=?, \"end\"=?, status='pending', reminded=0 WHERE id=? AND status IN (?,?)",
                        (start, end, booking_id, *ACTIVE)) == 1
@@ -383,12 +390,14 @@ def clashes(room: str, start: str, end: str):
                       (room, *ACTIVE, end, start))
 
 
-def intervals(room: str, frm: datetime, to: datetime) -> list[tuple[datetime, datetime]]:
-    """Shu oraliqqa tegadigan faol bronlar (boshlanish, tugash)."""
+def intervals(room: str, frm: datetime, to: datetime, gap: int = 0, skip: int = 0) -> list[tuple[datetime, datetime]]:
+    """Shu oraliqqa tegadigan band vaqtlar. Bronlar ikki tomonga gap daqiqaga kengaytiriladi, yopilgan vaqt — yo'q."""
+    g = timedelta(minutes=gap)
     with conn() as c:
-        rows = c.rows("SELECT start, \"end\" FROM bookings WHERE room=? AND status IN (?,?) AND start < ? AND \"end\" > ?",
-                      (room, *ACTIVE, to.isoformat(timespec="minutes"), frm.isoformat(timespec="minutes")))
-    return [(datetime.fromisoformat(r[0]), datetime.fromisoformat(r[1])) for r in rows]
+        rows = c.rows("SELECT start, \"end\", source FROM bookings WHERE room=? AND id<>? AND status IN (?,?) AND start < ? AND \"end\" > ?",
+                      (room, skip, *ACTIVE, (to + g).isoformat(timespec="minutes"), (frm - g).isoformat(timespec="minutes")))
+    return [(datetime.fromisoformat(r[0]) - (g if r[2] != "block" else timedelta()),
+             datetime.fromisoformat(r[1]) + (g if r[2] != "block" else timedelta())) for r in rows]
 
 
 def is_free(room: str, start: datetime, end: datetime) -> bool:

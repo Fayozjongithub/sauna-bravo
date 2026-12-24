@@ -210,7 +210,9 @@
   .time{padding:9px 4px;border-radius:12px;border:1px solid var(--line);font-size:15px;font-weight:500;transition:.2s;line-height:1.25}
   .time small{display:block;font-size:11px;font-weight:400;color:var(--muted)}
   .time:disabled{color:var(--faint);border-color:transparent;cursor:default}
-  .time:disabled small{color:var(--faint);text-decoration:line-through}
+  .time:disabled small{color:var(--faint)}
+.time.busy{background:rgba(255,255,255,.03)}
+.time.busy small{color:var(--bad);font-weight:600;letter-spacing:.06em}
   .empty{color:var(--muted);font-size:14px;padding:14px 0;grid-column:1/-1}
 
   .pills{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -527,7 +529,7 @@ const I18N = {
     wdl:["yakshanba","dushanba","seshanba","chorshanba","payshanba","juma","shanba"],
     mon:["yanvar","fevral","mart","aprel","may","iyun","iyul","avgust","sentabr","oktabr","noyabr","dekabr"],
     tz:"Toshkent vaqti", pick_time:"Vaqtni tanlang", no_slots:"Bu kunda bo'sh vaqt qolmagan — boshqa kunni tanlang.",
-    only1:"{d} soatlik bo'sh vaqt yo'q. {o} soatni tanlab ko'ring.", ends:"tugaydi {t}",
+    only1:"{d} soatlik bo'sh vaqt yo'q. {o} soatni tanlab ko'ring.", ends:"tugaydi {t}", busy:"BAND", upto:"faqat {n} soat",
     people:"kishi", x_price:"kishi × {p}", flat_note:"{n} kishigacha narx o'zgarmaydi", extra:"{n} kishigacha narx bir xil. Har bir qo'shimcha kishi +{p}",
     extra_now:"+{k} kishi × {p} = {s}", ig_title:"Instagram chegirmasi −{d}%", ig_sub:"Sahifamizga obuna bo'lsangiz",
     ig_s1:"Instagram sahifamizni oching va obuna bo'ling", ig_open:"Sahifani ochish →", ig_user:"Instagram username'ingiz",
@@ -547,7 +549,7 @@ const I18N = {
     wdl:["воскресенье","понедельник","вторник","среда","четверг","пятница","суббота"],
     mon:["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"],
     tz:"время Ташкента", pick_time:"Выберите время", no_slots:"На этот день свободного времени нет — выберите другой.",
-    only1:"Нет свободных {d} ч. Попробуйте {o} ч.", ends:"до {t}",
+    only1:"Нет свободных {d} ч. Попробуйте {o} ч.", ends:"до {t}", busy:"ЗАНЯТО", upto:"только {n} ч",
     people:"чел.", x_price:"чел. × {p}", flat_note:"До {n} человек цена не меняется", extra:"До {n} человек цена одна. Каждый дополнительный +{p}",
     extra_now:"+{k} чел. × {p} = {s}", ig_title:"Скидка за Instagram −{d}%", ig_sub:"Если подпишетесь на наш аккаунт",
     ig_s1:"Откройте наш Instagram и подпишитесь", ig_open:"Открыть аккаунт →", ig_user:"Ваш username в Instagram",
@@ -567,7 +569,7 @@ const I18N = {
     wdl:["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],
     mon:["January","February","March","April","May","June","July","August","September","October","November","December"],
     tz:"Tashkent time", pick_time:"Pick a time", no_slots:"No free time left this day — please pick another.",
-    only1:"No free {d} h slots. Try {o} h.", ends:"until {t}",
+    only1:"No free {d} h slots. Try {o} h.", ends:"until {t}", busy:"BUSY", upto:"only {n} h",
     people:"guests", x_price:"guests × {p}", flat_note:"Same price up to {n} guests", extra:"Same price up to {n} guests. Each extra guest +{p}",
     extra_now:"+{k} guests × {p} = {s}", ig_title:"Instagram discount −{d}%", ig_sub:"If you follow our account",
     ig_s1:"Open our Instagram and follow us", ig_open:"Open account →", ig_user:"Your Instagram username",
@@ -601,7 +603,7 @@ const money = x => Math.round(x).toString().replace(/\B(?=(\d{3})+(?!\d))/g," ")
 const tr = o => (o && typeof o==="object") ? (o[LANG] || o.uz) : o;
 
 let C = null;
-const S = { gender:null, room:null, date:null, start:null, dur:2, ppl:2, insta:false, igOpened:false, igStatus:null, slots:{} };
+const S = { gender:null, room:null, date:null, start:null, dur:2, ppl:2, insta:false, igOpened:false, igStatus:null, slots:{}, busy:new Set() };
 
 function toast(t){ $("toast").textContent=t; $("toast").classList.add("show"); clearTimeout(toast.t); toast.t=setTimeout(()=>$("toast").classList.remove("show"),3500); }
 async function api(path, body){
@@ -780,8 +782,8 @@ function renderDays(){
 async function loadSlots(){
   if(!S.gender) return;
   $("times").classList.add("loading");
-  try{ const j=await api(`slots?room=${S.room}&gender=${S.gender}&date=${S.date}`); S.slots=Object.fromEntries(j.slots.map(s=>[s.start,s.durations])); }
-  catch(e){ S.slots={}; toast(L("slots_err")); }
+  try{ const j=await api(`slots?room=${S.room}&gender=${S.gender}&date=${S.date}`); S.slots=Object.fromEntries(j.slots.map(s=>[s.start,s.durations])); S.busy=new Set(j.busy||[]); }
+  catch(e){ S.slots={}; S.busy=new Set(); toast(L("slots_err")); }
   $("times").classList.remove("loading");
   if(S.start!==null && !(S.slots[S.start]||[]).includes(S.dur)) S.start=null;
   renderTimes();
@@ -792,11 +794,14 @@ function renderTimes(){
   $("winText").textContent=`${C.rooms[S.room].mixed?L("any_time"):L("genders")[S.gender]} · ${hhmm(ws)}–${hhmm(we)} · ${L("tz")}`;
   let free=0;
   for(let m=ws;m+S.dur*60<=we;m+=C.step){
-    const ok=(S.slots[m]||[]).includes(S.dur); if(ok) free++;
-    out.push(`<button class="time ${S.start===m?"sel":""}" data-m="${m}" ${ok?"":"disabled"}>${hhmm(m)}<small>${L("ends",{t:hhmm(m+S.dur*60)})}</small></button>`);
+    const d=S.slots[m]||[], ok=d.includes(S.dur), band=S.busy.has(m); if(ok) free++;
+    if(!d.length && !band) continue;   // o'tib ketgan vaqt
+    // band — hech qanday soat sig'maydi; aks holda keyingi brongacha necha soat borligi ko'rinadi
+    const note=ok?L("ends",{t:hhmm(m+S.dur*60)}):band?L("busy"):L("upto",{n:Math.max(...d)});
+    out.push(`<button class="time ${S.start===m?"sel":""} ${band?"busy":""}" data-m="${m}" ${ok?"":"disabled"}>${band?`<s>${hhmm(m)}</s>`:hhmm(m)}<small>${note}</small></button>`);
   }
   const anyFree = Object.keys(S.slots).length>0;
-  $("times").innerHTML = free ? out.join("") : `<div class="empty">${L("no_slots")}</div>`;
+  $("times").innerHTML = (free||anyFree ? "" : `<div class="empty" style="grid-column:1/-1">${L("no_slots")}</div>`) + out.join("");
   const other = C.durations.find(d=>d!==S.dur && Object.values(S.slots).some(v=>v.includes(d)));
   $("timeHint").textContent = (!free && anyFree && other) ? L("only1",{d:S.dur,o:other}) : "";
   document.querySelectorAll(".time").forEach(b=>b.onclick=()=>{ S.start=+b.dataset.m; haptic(); renderTimes(); });
@@ -987,7 +992,7 @@ function renderAdd(){
   ["fRoom","fGender","fDate","fHours"].forEach(id=>$(id)&&($(id).onchange=reload));
   const price=()=>{ const p=Math.max(1,+$("fPeople").value||1); $("fPrice").textContent="Narx: "+fmtUZ(priceOf(F.room,F.hours,p)); };
   $("fPeople").oninput=price; price();
-  api(`slots?room=${F.room}&gender=${F.gender}&date=${F.date}`).then(j=>{
+  api(`slots?admin=1&room=${F.room}&gender=${F.gender}&date=${F.date}`).then(j=>{
     const ok=j.slots.filter(s=>s.durations.includes(F.hours));
     $("fStart").innerHTML = ok.length ? ok.map(s=>`<option value="${s.start}">${hhmm(s.start)} – ${hhmm(s.start+F.hours*60)}</option>`).join("") : `<option value="">Bo'sh vaqt yo'q</option>`;
   }).catch(()=>{ $("fStart").innerHTML=`<option value="">Xatolik</option>`; });

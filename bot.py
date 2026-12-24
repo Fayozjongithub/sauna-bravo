@@ -244,9 +244,14 @@ def main_menu(lang: str) -> ReplyKeyboardMarkup:
     book = (KeyboardButton(text=t(lang, "btn_book"), web_app=WebAppInfo(url=app_url(lang))) if WEBAPP_URL
             else KeyboardButton(text=t(lang, "btn_book")))
     return ReplyKeyboardMarkup(
-        keyboard=[[book], [KeyboardButton(text=t(lang, "btn_prices")), KeyboardButton(text=t(lang, "btn_my"))],
+        keyboard=[[book], [KeyboardButton(text=t(lang, "btn_call"))], [KeyboardButton(text=t(lang, "btn_prices")), KeyboardButton(text=t(lang, "btn_my"))],
                   [KeyboardButton(text=t(lang, "btn_contact")), KeyboardButton(text=t(lang, "btn_lang"))]],
         resize_keyboard=True, input_field_placeholder=t(lang, "placeholder"))
+
+
+def call_row(lang: str) -> list:
+    """Raqam terish tugmasi. Telegram tugmada tel: havolani qabul qilmaydi — /call sahifasi terish oynasini ochadi."""
+    return [(t(lang, "call_now"), f"{WEBAPP_URL}/call?lang={lang}")] if WEBAPP_URL.startswith("https") else []
 
 
 def ikb(rows, lang: str = "uz") -> InlineKeyboardMarkup:
@@ -534,8 +539,14 @@ async def prices(m: Message):
         parts.append(f"<b>{rname(k, lang)}</b>\n<i>{rdesc(k, lang)}</i>\n{price_line(k, lang)}\n{schedule_text(k, lang)}\n")
     parts.append(f"<b>{t(lang, 'included')}</b>\n" + "\n".join(f"{x['icon']} {x.get(lang, x['uz'])}" for x in cfg.INCLUDED) + "\n")
     parts.append(t(lang, "insta_offer", d=cfg.INSTAGRAM_DISCOUNT))
-    await m.answer("\n".join(parts), reply_markup=ikb([[(t(lang, "btn_book"), "go_book")],
+    await m.answer("\n".join(parts), reply_markup=ikb([[(t(lang, "btn_book"), "go_book")], call_row(lang),
                                                         [("Instagram", cfg.INSTAGRAM_URL)]], lang))
+
+
+@router.message(F.text.in_(all_texts("btn_call")))
+async def call_us(m: Message):
+    lang = user_lang(m.from_user.id, m.from_user.language_code)
+    await m.answer(t(lang, "call_text", phone=cfg.PHONE), reply_markup=ikb([call_row(lang)], lang))
 
 
 @router.message(F.text.in_(all_texts("btn_contact")))
@@ -546,7 +557,7 @@ async def contact(m: Message):
                              title=cfg.SAUNA_NAME, address=cfg.ADDRESS)
     hours = "\n".join(f"{rname(k, lang)}: {schedule_text(k, lang)}" for k in cfg.ROOMS)
     await m.answer(f"<b>{cfg.SAUNA_NAME}</b>\n{LINE}\n{cfg.ADDRESS}\n{cfg.PHONE}\n\n{hours}",
-                   reply_markup=ikb(map_buttons(lang) + [[("Instagram", cfg.INSTAGRAM_URL)]], lang))
+                   reply_markup=ikb([call_row(lang)] + map_buttons(lang) + [[("Instagram", cfg.INSTAGRAM_URL)]], lang))
 
 
 @router.message(F.text.in_(all_texts("btn_my")))
@@ -994,6 +1005,18 @@ def make_web_app(bot: Bot) -> web.Application:
     async def index(_):
         return web.FileResponse(WEB_DIR / "index.html", headers={"Cache-Control": "no-cache"})
 
+    async def call_page(req):
+        """Ochilishi bilan telefonda raqam terish oynasini chiqaradi; brauzer to'xtatsa — katta tugma bor."""
+        lang = norm(req.query.get("lang"))
+        tel = "tel:" + re.sub(r"[^+\d]", "", cfg.PHONE)
+        return web.Response(content_type="text/html", text=f"""<!doctype html><html lang="{lang}"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>{cfg.SAUNA_NAME}</title>
+<body style="margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
+padding:24px;box-sizing:border-box;background:#0f0d0b;color:#efe9e1;font:18px/1.5 system-ui,sans-serif;text-align:center">
+<div>{t(lang, "call_text", phone="").strip().replace(chr(10), "<br>")}</div>
+<a href="{tel}" style="background:#cfa57b;color:#17120d;padding:18px 28px;border-radius:16px;text-decoration:none;font-weight:600">{t(lang, "call_now")}<br>{cfg.PHONE}</a>
+<script>location.href="{tel}"</script></body></html>""")
+
     async def api_config(_):
         rooms = {}
         for k, r in cfg.ROOMS.items():
@@ -1248,6 +1271,7 @@ def make_web_app(bot: Bot) -> web.Application:
         return web.json_response({"ok": True})
 
     app.router.add_get("/", index)
+    app.router.add_get("/call", call_page)
     app.router.add_get("/api/config", api_config)
     app.router.add_get("/api/slots", api_slots)
     app.router.add_post("/api/lang", api_lang)
